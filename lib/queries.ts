@@ -1,5 +1,6 @@
 import { all, getDb, one } from "./db";
 import { buildPlan } from "./planner";
+import { computeWeakness, loadWeaknessData } from "./weakness";
 import { getSettings, type Settings } from "./settings";
 import { addDays, localDate, weekStart } from "./time";
 
@@ -245,12 +246,18 @@ export async function regeneratePlan(): Promise<number> {
   // Done full-length tasks and logged full-length scores are often the same exams; count the larger.
   const flTasks = await one<{ n: number }>("SELECT COUNT(*) AS n FROM tasks WHERE kind = 'full_length' AND done = 1");
   const flExams = await one<{ n: number }>("SELECT COUNT(*) AS n FROM exams WHERE kind = 'full_length'");
+  const weak = computeWeakness(await loadWeaknessData(t));
+  const aamcLeft = (
+    await all<{ name: string }>("SELECT name FROM aamc_materials WHERE kind = 'full_length' AND done = 0 AND name NOT LIKE '%unscored%' ORDER BY sort, id")
+  ).map((r) => r.name);
   const plan = buildPlan({
     settings,
     today: t,
     confidence: Object.fromEntries(ratings.map((r) => [r.topic_id, Number(r.confidence)])),
     doneTopics,
     fullLengthsTaken: Math.max(Number(flTasks?.n ?? 0), Number(flExams?.n ?? 0)),
+    weakness: Object.fromEntries(weak.map((w) => [w.topic_id, w.score])),
+    aamcLeft,
   });
   const db = await getDb();
   await db.batch(

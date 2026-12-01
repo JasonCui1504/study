@@ -10,7 +10,8 @@ import { all, one } from "../../lib/db";
 import { getOpenSession } from "../../lib/open-session";
 import { TOPICS } from "../../lib/outline";
 import { cardCounts, missedCount, retention30, tasksBetween, today, trends } from "../../lib/queries";
-import { SECTIONS } from "../../lib/sections";
+import { sectionColor, SECTIONS } from "../../lib/sections";
+import { weakness } from "../../lib/weakness";
 import { getSettings } from "../../lib/settings";
 import { daysBetween, hm, niceDate } from "../../lib/time";
 import { btnCls, labelCls, panelCls } from "../ui";
@@ -21,28 +22,17 @@ function Tile({ label, value, sub, children }: { label: string; value: React.Rea
   return (
     <div className="rounded-lg border border-line bg-surface p-4">
       <p className={labelCls}>{label}</p>
-      <p className="mt-1 text-2xl font-medium tabular-nums text-prose">{value}</p>
+      <p className="mt-1 text-xl font-medium tabular-nums text-prose sm:text-2xl">{value}</p>
       {sub && <p className="mt-0.5 text-xs text-faint">{sub}</p>}
       {children}
     </div>
   );
 }
 
-function Change({ now, before }: { now: number; before: number }) {
-  if (!before) return now ? <span className="text-subtle">new this week</span> : <span>no study yet</span>;
-  const pct = Math.round(((now - before) / before) * 100);
-  const up = pct >= 0;
-  return (
-    <span className={up ? "text-[#7fd49a]" : "text-[#e7a46b]"}>
-      {up ? "▲" : "▼"} {Math.abs(pct)}% <span className="text-faint">vs prior 7 days</span>
-    </span>
-  );
-}
-
 export default async function Dashboard() {
   const settings = await getSettings();
   const t = today(settings);
-  const [tr, cards, retention, todays, missed, open, ratings, lastExam, books] = await Promise.all([
+  const [tr, cards, retention, todays, missed, open, ratings, lastExam, books, weak] = await Promise.all([
     trends(settings),
     cardCounts(settings),
     retention30(settings),
@@ -54,14 +44,19 @@ export default async function Dashboard() {
       "SELECT * FROM exams WHERE kind = 'full_length' ORDER BY date DESC, id DESC LIMIT 1"
     ),
     bookProgress(),
+    weakness(t),
   ]);
+  // Only topics with some evidence beyond the "unrated" default.
+  const weakest = weak
+    .filter((w) => w.confidence || w.answered || w.mistakes)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 5);
   const bookChapters = books.reduce((a, b) => a + Number(b.total), 0);
   const bookMastered = books.reduce((a, b) => a + Number(b.mastered), 0);
   const countdown = settings.exam_date ? daysBetween(t, settings.exam_date) : null;
   const plannedToday = todays.filter((x) => x.kind !== "exam" && x.kind !== "rest").reduce((a, x) => a + x.duration_min, 0);
   const doneToday = todays.filter((x) => x.done).length;
   const weekPct = tr.weekPlanned ? Math.min(100, Math.round((tr.week / tr.weekPlanned) * 100)) : 0;
-  const slopeLabel = Math.abs(tr.slope) < 0.5 ? "Holding steady" : tr.slope > 0 ? "Rising" : "Falling";
   const rating = new Map(ratings.map((r) => [r.topic_id, r]));
   const totalScore = lastExam && [lastExam.cp, lastExam.cars, lastExam.bb, lastExam.ps].every((v) => v != null)
     ? lastExam.cp! + lastExam.cars! + lastExam.bb! + lastExam.ps!
@@ -96,7 +91,7 @@ export default async function Dashboard() {
 
       <StudySession open={open} />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         <Tile label="Today" value={hm(tr.today)} sub={plannedToday ? `of ${hm(plannedToday)} planned` : "nothing planned"} />
         <Tile label="This week" value={hm(tr.week)} sub={tr.weekPlanned ? `of ${hm(tr.weekPlanned)} planned` : "Mon–Sun"}>
           {tr.weekPlanned > 0 && (
@@ -105,18 +100,7 @@ export default async function Dashboard() {
             </div>
           )}
         </Tile>
-        <Tile label="Daily average · 7d" value={hm(tr.avg7)} sub={<Change now={tr.last7} before={tr.prev7} />} />
-        <Tile
-          label="Trend · 6 weeks"
-          value={
-            <span className="text-xl">
-              {slopeLabel}
-              {Math.abs(tr.slope) >= 0.5 && <span className="ml-1 text-sm text-faint">{tr.slope > 0 ? "+" : "−"}{Math.abs(tr.slope).toFixed(1)}h/wk</span>}
-            </span>
-          }
-          sub={tr.adherence == null ? `28-day avg ${hm(tr.avg28)}/day` : `${Math.round(tr.adherence * 100)}% of plan done · last 14 days`}
-        />
-        <Tile label="Streak" value={`${tr.streak} ${tr.streak === 1 ? "day" : "days"}`} sub="days with study or reviews" />
+        <Tile label="Streak" value={`${tr.streak} ${tr.streak === 1 ? "day" : "days"}`} sub="study or reviews" />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr] [&>*]:min-w-0">
@@ -162,7 +146,10 @@ export default async function Dashboard() {
           <section className={panelCls}>
             <div className="flex items-center">
               <h2 className="text-base font-medium text-prose">Flashcards</h2>
-              <Link href="/decks" className="ml-auto text-xs text-faint hover:text-prose">
+              <Link href="/m" className="ml-auto text-xs text-faint hover:text-prose sm:hidden">
+                Phone view →
+              </Link>
+              <Link href="/decks" className="ml-auto hidden text-xs text-faint hover:text-prose sm:inline">
                 Decks →
               </Link>
             </div>
@@ -186,6 +173,43 @@ export default async function Dashboard() {
             <p className="mt-2 text-center text-xs text-faint">
               {retention == null ? "Retention appears after your first reviews." : `30-day retention ${Math.round(retention * 100)}%`}
             </p>
+          </section>
+
+          <section className={panelCls}>
+            <div className="flex items-center">
+              <h2 className="text-base font-medium text-prose">Weak areas</h2>
+              <Link href="/weak" className="ml-auto text-xs text-faint hover:text-prose">
+                All topics →
+              </Link>
+            </div>
+            {weakest.length ? (
+              <ul className="mt-3 space-y-2">
+                {weakest.map((w) => (
+                  <li key={w.topic_id}>
+                    <Link href={`/weak#${w.topic_id}`} className="group flex items-start gap-2 text-sm">
+                      <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: sectionColor(w.section) }} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-subtle group-hover:text-prose">{w.name}</span>
+                        {w.why.length > 0 && <span className="block truncate text-[11px] text-faint">{w.why.join(" · ")}</span>}
+                      </span>
+                      <span className="shrink-0 tabular-nums text-xs text-faint">{w.score.toFixed(1)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-sm text-faint">
+                Rate topics in{" "}
+                <Link href="/outline" className="underline hover:text-prose">
+                  Outline
+                </Link>{" "}
+                or log{" "}
+                <Link href="/practice" className="underline hover:text-prose">
+                  practice questions
+                </Link>{" "}
+                to see where you&apos;re weakest.
+              </p>
+            )}
           </section>
 
           <section className={panelCls}>

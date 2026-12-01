@@ -21,17 +21,37 @@ export type Mistake = {
   question: string;
   takeaway: string;
   card_id: number | null;
+  exam_id: number | null;
+  question_id: number | null;
 };
+
+export type ExamOption = { id: number; name: string; date: string; reviewed: number };
 
 const reasonLabel = (id: string) => MISTAKE_REASONS.find((r) => r.id === id)?.label ?? id;
 
-export default function MistakesClient({ mistakes, today, initialTopic }: { mistakes: Mistake[]; today: string; initialTopic: string }) {
+export default function MistakesClient({
+  mistakes,
+  exams,
+  today,
+  initialTopic,
+  initialExam,
+}: {
+  mistakes: Mistake[];
+  exams: ExamOption[];
+  today: string;
+  initialTopic: string;
+  initialExam: string;
+}) {
+  const router = useRouter();
   const [editing, setEditing] = useState<Partial<Mistake> | null>(null);
   const [carding, setCarding] = useState<Mistake | null>(null);
   const [section, setSection] = useState("");
   const [reason, setReason] = useState("");
   const [topicId, setTopicId] = useState(initialTopic);
   const [search, setSearch] = useState("");
+  const [examId, setExamId] = useState(initialExam);
+  const exam = exams.find((e) => String(e.id) === examId);
+  const examName = (id: number | null) => exams.find((e) => e.id === id)?.name;
 
   const shown = useMemo(() => {
     const q = search.toLowerCase();
@@ -40,9 +60,10 @@ export default function MistakesClient({ mistakes, today, initialTopic }: { mist
         (!section || m.section === section) &&
         (!reason || m.reason === reason) &&
         (!topicId || m.topic_id === topicId || m.topic_id?.startsWith(`${topicId}.`)) &&
+        (!examId || String(m.exam_id) === examId) &&
         (!q || `${m.question} ${m.takeaway} ${m.source}`.toLowerCase().includes(q))
     );
-  }, [mistakes, section, reason, topicId, search]);
+  }, [mistakes, section, reason, topicId, search, examId]);
 
   // What keeps going wrong: counts by reason and by topic.
   const byReason = MISTAKE_REASONS.map((r) => ({ ...r, n: mistakes.filter((m) => m.reason === r.id).length })).filter((r) => r.n);
@@ -63,10 +84,39 @@ export default function MistakesClient({ mistakes, today, initialTopic }: { mist
           <h1 className="text-xl font-medium text-prose">Mistake log</h1>
           <p className="text-sm text-faint">Every missed or guessed question: why you missed it and what to remember.</p>
         </div>
-        <button onClick={() => setEditing({ date: today, reason: "content", section, topic_id: topicId || null })} className={btnCls}>
+        <button
+          onClick={() =>
+            setEditing({ date: today, reason: "content", section, topic_id: topicId || null, exam_id: exam?.id ?? null, source: exam ? `${exam.name} ` : "" })
+          }
+          className={btnCls}
+        >
           + Log mistake
         </button>
       </div>
+
+      {exam && (
+        <div className="flex flex-wrap items-center gap-3 rounded border border-line bg-surface px-4 py-3 text-sm">
+          <span className="text-subtle">
+            Reviewing <span className="text-prose">{exam.name}</span>: {shown.length} {shown.length === 1 ? "mistake" : "mistakes"} logged
+          </span>
+          {exam.reviewed ? (
+            <span className="text-[#7fd49a]">✓ review done</span>
+          ) : (
+            <button
+              onClick={async () => {
+                await api(`exams/${exam.id}/reviewed`, "POST");
+                router.refresh();
+              }}
+              className={quietBtnCls}
+            >
+              Mark review done
+            </button>
+          )}
+          <button onClick={() => setExamId("")} className={`${ghostCls} ml-auto`}>
+            Show all mistakes
+          </button>
+        </div>
+      )}
 
       {mistakes.length > 0 && (
         <div className="grid gap-4 md:grid-cols-2">
@@ -121,6 +171,16 @@ export default function MistakesClient({ mistakes, today, initialTopic }: { mist
           ))}
         </select>
         <TopicSelect value={topicId} onChange={setTopicId} placeholder="All topics" className="max-w-[14rem]" />
+        {exams.length > 0 && (
+          <select value={examId} onChange={(e) => setExamId(e.target.value)} className={`${inputCls} max-w-[12rem]`}>
+            <option value="">All exams and sets</option>
+            {exams.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
       <ul className="space-y-2">
@@ -134,7 +194,8 @@ export default function MistakesClient({ mistakes, today, initialTopic }: { mist
                   {sectionShort(m.section)}
                 </span>
                 <span>{niceDate(m.date)}</span>
-                {m.source && <span>{m.source}</span>}
+                {m.exam_id && examName(m.exam_id) && <span className="text-subtle">{examName(m.exam_id)}</span>}
+                {m.source && m.source.trim() !== examName(m.exam_id)?.trim() && <span>{m.source}</span>}
                 <span className="rounded bg-lift px-1.5 py-0.5 text-subtle">{reasonLabel(m.reason)}</span>
                 {t && (
                   <span>
@@ -156,13 +217,13 @@ export default function MistakesClient({ mistakes, today, initialTopic }: { mist
         {!shown.length && <li className="rounded-lg border border-line bg-surface p-6 text-center text-sm text-faint">{mistakes.length ? "No mistakes match." : "No mistakes logged yet. Log every miss when you review practice."}</li>}
       </ul>
 
-      {editing && <MistakeForm mistake={editing} onClose={() => setEditing(null)} />}
+      {editing && <MistakeForm mistake={editing} exams={exams} onClose={() => setEditing(null)} />}
       {carding && <CardFromMistake mistake={carding} onClose={() => setCarding(null)} />}
     </div>
   );
 }
 
-function MistakeForm({ mistake, onClose }: { mistake: Partial<Mistake>; onClose: () => void }) {
+function MistakeForm({ mistake, exams, onClose }: { mistake: Partial<Mistake>; exams: ExamOption[]; onClose: () => void }) {
   const router = useRouter();
   const [f, setF] = useState({
     date: mistake.date ?? "",
@@ -172,6 +233,7 @@ function MistakeForm({ mistake, onClose }: { mistake: Partial<Mistake>; onClose:
     reason: mistake.reason ?? "content",
     question: mistake.question ?? "",
     takeaway: mistake.takeaway ?? "",
+    exam_id: mistake.exam_id ? String(mistake.exam_id) : "",
   });
   const [error, setError] = useState("");
   async function save(e: React.FormEvent) {
@@ -201,6 +263,16 @@ function MistakeForm({ mistake, onClose }: { mistake: Partial<Mistake>; onClose:
           </select>
         </div>
         <TopicSelect value={f.topic_id} onChange={(v) => setF({ ...f, topic_id: v })} section={f.section || undefined} className="w-full" />
+        {exams.length > 0 && (
+          <select value={f.exam_id} onChange={(e) => setF({ ...f, exam_id: e.target.value })} className={`${inputCls} w-full`}>
+            <option value="">Not from a logged exam</option>
+            {exams.map((e) => (
+              <option key={e.id} value={e.id}>
+                From {e.name}
+              </option>
+            ))}
+          </select>
+        )}
         <label className="block">
           <span className={labelCls}>The question / what went wrong</span>
           <textarea value={f.question} onChange={(e) => setF({ ...f, question: e.target.value })} rows={3} className={`${inputCls} mt-1 w-full`} />

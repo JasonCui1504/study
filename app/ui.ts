@@ -8,7 +8,7 @@ export async function api<T = unknown>(path: string, method = "GET", body?: unkn
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401) window.location.href = "/login";
+  if (res.status === 401) window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
   if (!res.ok) throw new Error(data.error ?? `Request failed (${res.status})`);
   return data as T;
 }

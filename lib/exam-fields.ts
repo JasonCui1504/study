@@ -1,3 +1,4 @@
+import { run } from "./db";
 import { bad, DATE, int, str } from "./route";
 import { SECTION_MAX, SECTION_MIN } from "./sections";
 
@@ -25,5 +26,13 @@ export function examFields(b: Record<string, unknown>) {
     ps: score("ps"),
     reviewed: b.reviewed ? 1 : 0,
     notes: str(b.notes),
+    /** The AAMC material this exam was (ticks it off the checklist); 0/empty = none. */
+    aamc_id: int(b.aamc_id) ?? 0,
   };
+}
+
+/** Points the AAMC checklist at this exam: the chosen item is ticked off, any other item that pointed here is unlinked. */
+export async function linkAamc(examId: number, aamcId: number, date: string) {
+  await run("UPDATE aamc_materials SET exam_id = NULL WHERE exam_id = ? AND id != ?", [examId, aamcId]);
+  if (aamcId > 0) await run("UPDATE aamc_materials SET exam_id = ?, done = 1, done_date = COALESCE(done_date, ?) WHERE id = ?", [examId, date, aamcId]);
 }

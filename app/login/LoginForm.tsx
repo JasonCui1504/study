@@ -19,7 +19,9 @@ export default function LoginForm() {
         body: JSON.stringify({ username: username.trim().toLowerCase(), password }),
       });
       if (res.ok) {
-        window.location.href = "/";
+        // Back to where sign-in was asked for (e.g. the phone view), same site only.
+        const next = new URLSearchParams(window.location.search).get("next") ?? "/";
+        window.location.href = next.startsWith("/") && !next.startsWith("//") ? next : "/";
         return;
       }
       const data = await res.json().catch(() => ({}));

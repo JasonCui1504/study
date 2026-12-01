@@ -110,7 +110,7 @@ export default function OutlineClient({
                   {topics.map((t) => {
                     const r = ratings[t.id] ?? { confidence: 0, done: false };
                     return (
-                      <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2">
+                      <li key={t.id} id={t.id} className="flex scroll-mt-32 flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2 target:bg-lift/60">
                         <input
                           type="checkbox"
                           checked={r.done}

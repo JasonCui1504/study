@@ -53,9 +53,13 @@ export type PlanInput = {
   doneTopics: Set<string>;
   /** full-lengths already taken (done tasks or logged exams) */
   fullLengthsTaken: number;
+  /** topic id → combined weakness 1 (strong) – 5 (weak) from lib/weakness.ts; overrides confidence */
+  weakness?: Record<string, number>;
+  /** unused AAMC full-lengths, in order; saved for the last full-length slots */
+  aamcLeft?: string[];
 };
 
-export function buildPlan({ settings, today, confidence, doneTopics, fullLengthsTaken }: PlanInput): PlanTask[] {
+export function buildPlan({ settings, today, confidence, doneTopics, fullLengthsTaken, weakness, aamcLeft = [] }: PlanInput): PlanTask[] {
   if (!settings.exam_date) throw new Error("Set your exam date in Settings first");
   const exam = settings.exam_date;
   const start = settings.plan_start && settings.plan_start > today ? settings.plan_start : today;
@@ -106,15 +110,27 @@ export function buildPlan({ settings, today, confidence, doneTopics, fullLengths
   const phaseOf = new Map(days.map((d) => [d.date, d.phase]));
   const flLabel = new Map<string, string>();
   let flCount = fullLengthsTaken;
-  for (const f of flOrder) flLabel.set(f, phaseOf.get(f) === 1 ? "Diagnostic full-length" : `Full-length #${++flCount}`);
+  // The official AAMC exams are the best predictors, so they go in the last slots; earlier ones are third-party.
+  const scored = flOrder.filter((f) => phaseOf.get(f) !== 1);
+  const aamcFrom = scored.length - Math.min(aamcLeft.length, scored.length);
+  for (const f of flOrder) {
+    if (phaseOf.get(f) === 1) {
+      flLabel.set(f, "Diagnostic full-length");
+      continue;
+    }
+    const i = scored.indexOf(f);
+    const which = i >= aamcFrom ? `AAMC ${aamcLeft[i - aamcFrom]}` : "third-party";
+    flLabel.set(f, `Full-length #${++flCount} (${which})`);
+  }
   const reviewDays = new Map<string, string>();
   for (const f of flOrder) {
     const next = days.find((d) => d.date > f && !flDays.has(d.date));
     if (next && !reviewDays.has(next.date)) reviewDays.set(next.date, flLabel.get(f)!.toLowerCase());
   }
 
-  // Weakness: unrated counts as middling.
+  // Weakness: the combined score when given, else confidence (unrated counts as middling).
   const weak = (topicId: string) => {
+    if (weakness?.[topicId] != null) return weakness[topicId];
     const c = confidence[topicId] ?? 0;
     return c ? 6 - c : 3;
   };
@@ -142,7 +158,7 @@ export function buildPlan({ settings, today, confidence, doneTopics, fullLengths
         section: "",
         topic_id: null,
         duration_min: Math.max(FL_MIN, minutes),
-        notes: "Timed, test-day conditions: 95 / 90 / 95 / 95 min sections with the real breaks. Log the scores in Exams.",
+        notes: "Timed, test-day conditions: 95 / 90 / 95 / 95 min sections with the real breaks. Log the scores in Exams (and tick it off the AAMC checklist if it's official).",
       });
       s.free = 0;
       continue;
@@ -156,7 +172,7 @@ export function buildPlan({ settings, today, confidence, doneTopics, fullLengths
         section: "",
         topic_id: null,
         duration_min: round15(Math.max(60, s.free)),
-        notes: "Go through every question you missed or guessed. Log each one in the Mistakes page and turn the takeaways into cards.",
+        notes: "Go through every question you missed or guessed. Log each one in Mistakes, linked to this exam, and turn the takeaways into cards. Then mark the exam reviewed.",
       });
       s.free = 0;
       continue;
@@ -169,7 +185,7 @@ export function buildPlan({ settings, today, confidence, doneTopics, fullLengths
         section: "cars",
         topic_id: "CARS.2",
         duration_min: cars,
-        notes: "Timed (~10 min per passage). Review why each wrong answer is wrong.",
+        notes: "Timed (~10 min per passage). Log each passage in Practice → CARS, then review why each wrong answer is wrong.",
       });
     }
   }
@@ -246,7 +262,7 @@ export function buildPlan({ settings, today, confidence, doneTopics, fullLengths
           section: t.section,
           topic_id: t.id,
           duration_min: round15(Math.min(60, s.free)),
-          notes: "Re-read your notes and mistakes on this topic, then do a few questions on it.",
+          notes: "Re-read your notes and mistakes on this topic, then do questions on it from Practice and log the set.",
         });
       } else {
         sciences.sort((a, b) => a.given / a.w - b.given / b.w);
@@ -259,7 +275,7 @@ export function buildPlan({ settings, today, confidence, doneTopics, fullLengths
           section: sec.id,
           topic_id: null,
           duration_min: round15(Math.min(120, s.free)),
-          notes: `Timed passage set, then review every miss and log it in Mistakes.${focus.length ? ` Weakest topics: ${focus.map((t) => t.name).join("; ")}.` : ""}`,
+          notes: `Timed passage set, then log the set in Practice and every miss in Mistakes.${focus.length ? ` Weakest topics: ${focus.map((t) => t.name).join("; ")}.` : ""}`,
         });
       }
       k++;

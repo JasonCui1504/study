@@ -8,8 +8,8 @@ import StudySession, { type OpenSession } from "./StudySession";
 
 const LINKS = [
   { href: "/", label: "Dashboard" },
-  { href: "/review", label: "Review" },
-  { href: "/decks", label: "Decks" },
+  { href: "/review", label: "Flashcards", also: ["/decks"] },
+  { href: "/practice", label: "Practice", also: ["/weak"] },
   { href: "/books", label: "Books" },
   { href: "/schedule", label: "Schedule" },
   { href: "/outline", label: "Outline" },
@@ -32,8 +32,8 @@ export default function Header({ open, timeZone }: { open: OpenSession | null; t
     window.location.href = "/login";
   }
 
-  const link = (l: { href: string; label: string }) => {
-    const active = l.href === "/" ? path === "/" : path.startsWith(l.href);
+  const link = (l: { href: string; label: string; also?: string[] }) => {
+    const active = l.href === "/" ? path === "/" : [l.href, ...(l.also ?? [])].some((h) => path.startsWith(h));
     return (
       <Link
         key={l.href}
