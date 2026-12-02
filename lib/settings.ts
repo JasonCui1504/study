@@ -1,4 +1,5 @@
 import { all, run } from "./db";
+import { cleanFeatures, DEFAULT_FEATURES, type Features } from "./features";
 
 export type Settings = {
   exam_date: string | null;
@@ -13,7 +14,29 @@ export type Settings = {
   max_reviews: number;
   retention: number;
   time_zone: string;
+  /** Which parts of the app are switched on (lib/features.ts). */
+  features: Features;
+  /** Daily sprint targets (0 = no target for that one). */
+  targets: Targets;
+  /** Focus-timer cycle, in minutes. */
+  focus: { work: number; rest: number };
+  /** Bookmarks for the resources hub and the ⌘K palette. */
+  links: { label: string; url: string }[];
+  /** Weekday (0 = Sunday) the planner keeps light when "Rest days & taper" is on; -1 = none. */
+  light_day: number;
+  /** Ids of test-day logistics items already ticked off (lib/taper.ts). */
+  logistics_done: string[];
 };
+
+export type Targets = { minutes: number; cards: number; questions: number; cars: number };
+
+export const DEFAULT_LINKS = [
+  { label: "UWorld", url: "https://www.uworld.com/" },
+  { label: "AAMC MCAT prep", url: "https://students-residents.aamc.org/prepare-mcat-exam/prepare-mcat-exam" },
+  { label: "Khan Academy MCAT", url: "https://www.khanacademy.org/test-prep/mcat" },
+  { label: "Jack Westin daily CARS", url: "https://jackwestin.com/daily-cars-practice" },
+  { label: "r/MCAT", url: "https://www.reddit.com/r/Mcat/" },
+];
 
 export const DEFAULT_SETTINGS: Settings = {
   exam_date: null,
@@ -25,6 +48,12 @@ export const DEFAULT_SETTINGS: Settings = {
   max_reviews: 250,
   retention: 0.9,
   time_zone: "America/New_York",
+  features: DEFAULT_FEATURES,
+  targets: { minutes: 360, cards: 150, questions: 60, cars: 3 },
+  focus: { work: 50, rest: 10 },
+  links: DEFAULT_LINKS,
+  light_day: 0,
+  logistics_done: [],
 };
 
 export async function getSettings(): Promise<Settings> {
@@ -38,6 +67,7 @@ export async function getSettings(): Promise<Settings> {
       // keep the default
     }
   }
+  s.features = cleanFeatures(s.features);
   return s as Settings;
 }
 
@@ -62,6 +92,25 @@ export async function saveSettings(patch: Record<string, unknown>): Promise<Sett
       // ignore an unknown zone
     }
   }
+  if ("features" in patch) clean.features = cleanFeatures(patch.features);
+  if (patch.targets && typeof patch.targets === "object") {
+    const t = patch.targets as Record<string, unknown>;
+    const n = (v: unknown, hi: number) => Math.round(num(Number(v), 0, hi) ?? 0);
+    clean.targets = { minutes: n(t.minutes, 16 * 60), cards: n(t.cards, 5000), questions: n(t.questions, 1000), cars: n(t.cars, 50) };
+  }
+  if (patch.focus && typeof patch.focus === "object") {
+    const f = patch.focus as Record<string, unknown>;
+    clean.focus = { work: Math.round(num(Number(f.work), 5, 180) ?? 50), rest: Math.round(num(Number(f.rest), 1, 60) ?? 10) };
+  }
+  if (Array.isArray(patch.links)) {
+    clean.links = patch.links
+      .map((l) => (l && typeof l === "object" ? (l as Record<string, unknown>) : {}))
+      .map((l) => ({ label: String(l.label ?? "").trim().slice(0, 80), url: String(l.url ?? "").trim() }))
+      .filter((l) => l.label && /^https?:\/\/\S+$/i.test(l.url))
+      .slice(0, 40);
+  }
+  if ("light_day" in patch) clean.light_day = Math.round(num(Number(patch.light_day), -1, 6) ?? -1);
+  if (Array.isArray(patch.logistics_done)) clean.logistics_done = [...new Set(patch.logistics_done.filter((x): x is string => typeof x === "string"))].slice(0, 100);
   for (const [k, v] of Object.entries(clean)) {
     await run("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [k, JSON.stringify(v)]);
   }

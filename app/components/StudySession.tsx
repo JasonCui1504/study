@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { sectionColor, sectionShort } from "../../lib/sections";
 import { api, btnCls, errMsg, inputCls, labelCls, quietBtnCls } from "../ui";
+import { useAppConfig } from "./AppConfig";
 import Modal from "./Modal";
 import SectionSelect from "./SectionSelect";
 import TopicSelect from "./TopicSelect";
@@ -35,6 +36,50 @@ function useNow(active: boolean) {
   return now;
 }
 
+export type FocusPhase = { phase: "work" | "rest"; left: number; cycle: number; focusMin: number; pct: number };
+
+/** Where a session is in its focus/break cycle, from the time it started. */
+export function focusPhase(startedAt: string, now: number, work: number, rest: number): FocusPhase {
+  const e = Math.max(0, Math.floor((now - Date.parse(startedAt)) / 1000));
+  const len = (work + rest) * 60;
+  const n = Math.floor(e / len);
+  const pos = e % len;
+  const phase = pos < work * 60 ? "work" : "rest";
+  const left = phase === "work" ? work * 60 - pos : len - pos;
+  const span = phase === "work" ? work * 60 : rest * 60;
+  return { phase, left, cycle: n + 1, focusMin: n * work + Math.min(Math.floor(pos / 60), work), pct: ((span - left) / span) * 100 };
+}
+
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+/** A short two-tone chime, no audio file needed. */
+function chime(up: boolean) {
+  try {
+    const ctx = new AudioContext();
+    [0, 0.22].forEach((t, i) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.frequency.value = up === (i === 0) ? 660 : 880;
+      g.gain.setValueAtTime(0.0001, ctx.currentTime + t);
+      g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.5);
+      o.connect(g).connect(ctx.destination);
+      o.start(ctx.currentTime + t);
+      o.stop(ctx.currentTime + t + 0.55);
+    });
+  } catch {
+    // no audio available
+  }
+}
+
+function askNotify() {
+  try {
+    if (typeof Notification !== "undefined" && Notification.permission === "default") void Notification.requestPermission();
+  } catch {
+    // ignore
+  }
+}
+
 /** Starts a study session; the open one is stored server-side, so it survives reloads and other devices. */
 export async function startSession(opts: { section?: string; topic_id?: string | null; task_id?: number } = {}) {
   await api("sessions", "POST", opts);
@@ -47,13 +92,44 @@ export async function startSession(opts: { section?: string; topic_id?: string |
  */
 export default function StudySession({ open, compact = false }: { open: OpenSession | null; compact?: boolean }) {
   const router = useRouter();
+  const { features, focus } = useAppConfig();
   const now = useNow(!!open);
   const [ending, setEnding] = useState(false);
+  const fp = open && features.focus ? focusPhase(open.started_at, now, focus.work, focus.rest) : null;
+  const lastPhase = useRef<string | null>(null);
+
+  // The header copy (always on screen) announces each switch between focus and break.
+  useEffect(() => {
+    if (!compact || !fp) {
+      lastPhase.current = null;
+      return;
+    }
+    const key = `${fp.cycle}:${fp.phase}`;
+    if (lastPhase.current && lastPhase.current !== key) {
+      chime(fp.phase === "work");
+      try {
+        if (typeof Notification !== "undefined" && Notification.permission === "granted")
+          new Notification(fp.phase === "rest" ? `Break time: ${focus.rest} min` : `Back to focus: ${focus.work} min`, { silent: true });
+      } catch {
+        // ignore
+      }
+    }
+    lastPhase.current = key;
+  }, [compact, fp, focus.rest, focus.work]);
+
+  // "End" from the ⌘K palette.
+  useEffect(() => {
+    if (!compact) return;
+    const onEnd = () => open && setEnding(true);
+    window.addEventListener("study:end", onEnd);
+    return () => window.removeEventListener("study:end", onEnd);
+  }, [compact, open]);
   const [starting, setStarting] = useState(false);
   const [section, setSection] = useState("");
   const [error, setError] = useState("");
 
   async function start() {
+    if (features.focus) askNotify();
     setStarting(true);
     setError("");
     try {
@@ -78,14 +154,19 @@ export default function StudySession({ open, compact = false }: { open: OpenSess
       <>
         <button
           onClick={() => setEnding(true)}
-          className="flex items-center gap-2 rounded-full border border-accent bg-accent-dim px-3 py-1 text-xs text-prose"
+          className="flex items-center gap-2 whitespace-nowrap rounded-full border border-accent bg-accent-dim px-3 py-1 text-xs text-prose"
           title="End this study session"
         >
           <span className="live-dot h-2 w-2 rounded-full bg-[#5fb877]" />
           <span className="font-mono tabular-nums">{elapsed(open.started_at, now)}</span>
+          {fp && (
+            <span className={`hidden font-mono tabular-nums md:inline ${fp.phase === "rest" ? "text-[#7cc4ff]" : "text-subtle"}`}>
+              · {fp.phase === "rest" ? "Break" : "Focus"} {mmss(fp.left)}
+            </span>
+          )}
           <span className="text-subtle">· End</span>
         </button>
-        {ending && <EndDialog open={open} live={liveMin(open, now)} onClose={() => setEnding(false)} />}
+        {ending && <EndDialog open={open} live={liveMin(open, now)} focusMin={fp?.focusMin} onClose={() => setEnding(false)} />}
       </>
     );
   }
@@ -100,6 +181,19 @@ export default function StudySession({ open, compact = false }: { open: OpenSess
             <p className="font-mono text-3xl tabular-nums text-prose">{elapsed(open.started_at, now)}</p>
             {open.task_title && <p className="text-xs text-faint">{open.task_title}</p>}
           </div>
+          {fp && (
+            <div className="min-w-[10rem]">
+              <p className={`text-sm ${fp.phase === "rest" ? "text-[#7cc4ff]" : "text-subtle"}`}>
+                {fp.phase === "rest" ? "☕ Break" : "🎯 Focus"} · <span className="font-mono tabular-nums">{mmss(fp.left)}</span> left
+              </p>
+              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-lift">
+                <div className="h-full rounded-full" style={{ width: `${fp.pct}%`, background: fp.phase === "rest" ? "#7cc4ff" : "#4a7c59" }} />
+              </div>
+              <p className="mt-0.5 text-[11px] text-faint">
+                Cycle {fp.cycle} · {focus.work}/{focus.rest} min · {fp.focusMin} min focused
+              </p>
+            </div>
+          )}
           <button onClick={() => setEnding(true)} className={`${btnCls} ml-auto px-5 py-2.5 text-base`}>
             End session
           </button>
@@ -117,14 +211,14 @@ export default function StudySession({ open, compact = false }: { open: OpenSess
           {error && <p className="w-full text-sm text-red-400">{error}</p>}
         </div>
       )}
-      {open && ending && <EndDialog open={open} live={liveMin(open, now)} onClose={() => setEnding(false)} />}
+      {open && ending && <EndDialog open={open} live={liveMin(open, now)} focusMin={fp?.focusMin} onClose={() => setEnding(false)} />}
     </div>
   );
 }
 
 const liveMin = (open: OpenSession, now: number) => Math.max(0, Math.floor((now - Date.parse(open.started_at)) / 60000));
 
-function EndDialog({ open, live, onClose }: { open: OpenSession; live: number; onClose: () => void }) {
+function EndDialog({ open, live, focusMin, onClose }: { open: OpenSession; live: number; focusMin?: number; onClose: () => void }) {
   const router = useRouter();
   const [minutes, setMinutes] = useState(String(live));
   const [section, setSection] = useState(open.section);
@@ -165,6 +259,11 @@ function EndDialog({ open, live, onClose }: { open: OpenSession; live: number; o
             <input type="number" min={0} max={960} value={minutes} onChange={(e) => setMinutes(e.target.value)} className={`${inputCls} w-28`} />
             <span className="text-xs text-faint">Timer says {live} min. Lower it if you took a long break.</span>
           </div>
+          {focusMin != null && focusMin < live && (
+            <button type="button" onClick={() => setMinutes(String(focusMin))} className="mt-1 text-xs text-accent hover:text-prose">
+              Count focus time only ({focusMin} min, without breaks)
+            </button>
+          )}
         </label>
         <label className="block">
           <span className={labelCls}>Section</span>

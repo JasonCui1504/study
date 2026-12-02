@@ -223,6 +223,16 @@ const SCHEMA = [
     exam_id INTEGER,
     notes TEXT NOT NULL DEFAULT ''
   )`,
+  // Daily check-in (one per local day): sleep hours, energy/stress 1–5, a win and a fix for tomorrow.
+  `CREATE TABLE IF NOT EXISTS checkins (
+    date TEXT PRIMARY KEY,
+    sleep REAL,
+    energy INTEGER,
+    stress INTEGER,
+    win TEXT NOT NULL DEFAULT '',
+    fix TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`,
 ];
 
 // Columns added after the first release. SQLite has no ADD COLUMN IF NOT EXISTS,
@@ -230,6 +240,9 @@ const SCHEMA = [
 const MIGRATIONS = [
   "ALTER TABLE mistakes ADD COLUMN exam_id INTEGER",
   "ALTER TABLE mistakes ADD COLUMN question_id INTEGER",
+  // Mistake re-quiz (lib/requiz.ts): next date it comes back, and how many times in a row it was answered right.
+  "ALTER TABLE mistakes ADD COLUMN quiz_due TEXT",
+  "ALTER TABLE mistakes ADD COLUMN quiz_step INTEGER NOT NULL DEFAULT 0",
 ];
 
 async function migrate(client: Client) {

@@ -2,6 +2,7 @@ import { OUTLINE, TOPICS } from "./outline";
 import { SECTIONS, sectionShort, type SectionId } from "./sections";
 import type { Settings } from "./settings";
 import { addDays, daysBetween, weekday } from "./time";
+import { LAST_FL_DAYS, taperFactor } from "./taper";
 
 // Builds the study plan between today and the exam from the available hours
 // per weekday and the topic confidence ratings. Three phases:
@@ -66,13 +67,24 @@ export function buildPlan({ settings, today, confidence, doneTopics, fullLengths
   if (exam <= start) throw new Error("The exam date has to be after the plan's start");
 
   const off = new Set(settings.days_off);
+  // "Rest days & taper": a weekly light day at half time, and a final week that ramps down.
+  const taper = settings.features?.taper ?? false;
+  const cardsOn = settings.features?.flashcards ?? true;
+  const lightDays = new Set<string>();
   const out: PlanTask[] = [];
   const dayStart = settings.day_start_min;
 
   // Study days run up to two days before the exam; the day before is rest.
   const days: Day[] = [];
   for (let d = start; d < addDays(exam, -1); d = addDays(d, 1)) {
-    const minutes = Math.round((settings.hours[weekday(d)] ?? 0) * 60);
+    let minutes = Math.round((settings.hours[weekday(d)] ?? 0) * 60);
+    if (taper) {
+      if (weekday(d) === settings.light_day && daysBetween(d, exam) > 7) {
+        minutes = Math.round(minutes * 0.5);
+        lightDays.add(d);
+      }
+      minutes = Math.round(minutes * taperFactor(daysBetween(d, exam)));
+    }
     if (minutes >= 30 && !off.has(d)) days.push({ date: d, minutes, phase: 1 });
   }
   if (!days.length) throw new Error("No study days before the exam: add hours in Settings");
@@ -86,7 +98,7 @@ export function buildPlan({ settings, today, confidence, doneTopics, fullLengths
   // Full-length days: once the practice phase starts, the longest study day of
   // each week (at most 8), plus a diagnostic at the start of a long plan.
   const flDays = new Set<string>();
-  const later = days.filter((d) => d.phase >= 2 && daysBetween(d.date, exam) >= 4);
+  const later = days.filter((d) => d.phase >= 2 && daysBetween(d.date, exam) >= (taper ? LAST_FL_DAYS : 4) && !lightDays.has(d.date));
   for (let i = 0; i < later.length && flDays.size < 8; ) {
     const windowEnd = addDays(later[i].date, 7);
     // At least 5 days after the previous one, so each gets its review day and some practice after.
@@ -164,7 +176,19 @@ export function buildPlan({ settings, today, confidence, doneTopics, fullLengths
       continue;
     }
     const cards = minutes >= 180 ? 45 : minutes >= 90 ? 30 : 15;
-    add(s, { title: "Flashcard reviews", kind: "cards", section: "", topic_id: null, duration_min: cards, notes: "Clear today's due cards." });
+    if (cardsOn) add(s, { title: "Flashcard reviews", kind: "cards", section: "", topic_id: null, duration_min: cards, notes: "Clear today's due cards." });
+    if (lightDays.has(date)) {
+      add(s, {
+        title: "Light day: review your weakest topic",
+        kind: "weak",
+        section: "",
+        topic_id: null,
+        duration_min: round15(Math.max(30, s.free)),
+        notes: "Planned light day. Skim your notes and mistakes on whatever felt hardest this week, then stop. Rest is part of the plan.",
+      });
+      s.free = 0;
+      continue;
+    }
     if (reviewDays.has(date)) {
       add(s, {
         title: `Review ${reviewDays.get(date)}`,
@@ -289,6 +313,17 @@ export function buildPlan({ settings, today, confidence, doneTopics, fullLengths
       b.start_min = at;
       at += b.duration_min + GAP_MIN;
       out.push(b);
+    }
+  }
+  if (taper) {
+    const logistics: [number, string, string][] = [
+      [14, "Test-day logistics check", "Confirm the test date, time and center; check your ID matches your registration; plan the route. See the checklist on the dashboard."],
+      [7, "Start shifting sleep to test-day time", "Wake up at the time you'll wake on test day, every day from now on."],
+      [2, "Pack your test-day bag", "ID, snacks, drinks, layers, any medication. Know the break schedule."],
+    ];
+    for (const [n, title, notes] of logistics) {
+      const date = addDays(exam, -n);
+      if (date >= start) out.push({ date, start_min: null, duration_min: 15, title, kind: "custom", section: "", topic_id: null, notes });
     }
   }
   out.push({

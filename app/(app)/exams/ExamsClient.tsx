@@ -8,6 +8,7 @@ import { SECTION_MAX, SECTION_MIN, SECTIONS, TOTAL_MAX, TOTAL_MIN, GENERAL_COLOR
 import { niceDate } from "../../../lib/time";
 import LineChart from "../../components/LineChart";
 import Modal from "../../components/Modal";
+import { useFeatures } from "../../components/AppConfig";
 import { api, btnCls, errMsg, ghostCls, inputCls, labelCls, panelCls, quietBtnCls } from "../../ui";
 
 export type Exam = {
@@ -31,12 +32,15 @@ export default function ExamsClient({
   aamc,
   mistakeCounts,
   today,
+  projection,
 }: {
   exams: Exam[];
   aamc: AamcMaterial[];
   mistakeCounts: Record<number, number>;
   today: string;
+  projection?: React.ReactNode;
 }) {
+  const features = useFeatures();
   const [editing, setEditing] = useState<Partial<Exam> | null>(null);
   const aamcFor = (examId: number) => aamc.find((m) => m.exam_id === examId);
   const full = exams.filter((e) => e.kind === "full_length");
@@ -58,6 +62,8 @@ export default function ExamsClient({
           + Log exam
         </button>
       </div>
+
+      {projection}
 
       <div className="grid gap-3 sm:grid-cols-3">
         <div className={panelCls}>
@@ -142,7 +148,7 @@ export default function ExamsClient({
         </table>
       </section>
 
-      <AamcChecklist items={aamc} exams={exams} today={today} />
+      {features.aamc && <AamcChecklist items={aamc} exams={exams} today={today} />}
 
       {editing && <ExamForm exam={editing} aamc={aamc} linked={editing.id ? aamcFor(editing.id) : undefined} onClose={() => setEditing(null)} />}
     </div>

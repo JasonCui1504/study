@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { all } from "../../../lib/db";
 import { today } from "../../../lib/queries";
-import { getSettings } from "../../../lib/settings";
 import PracticeClient, { type PracticeSet, type Tally } from "./PracticeClient";
+import { gate } from "../../../lib/gate";
 
 export const metadata: Metadata = { title: "Practice" };
 export const dynamic = "force-dynamic";
 
 export default async function PracticePage() {
-  const settings = await getSettings();
+  const settings = await gate("practice");
   const [sets, bank, cars] = await Promise.all([
     all<PracticeSet>("SELECT * FROM practice_sets ORDER BY date DESC, id DESC"),
     // Questions answered in the app's question bank count too.

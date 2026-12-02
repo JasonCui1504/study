@@ -5,9 +5,9 @@ import RebuildPlan from "../../components/RebuildPlan";
 import { OUTLINE } from "../../../lib/outline";
 import { today } from "../../../lib/queries";
 import { SECTIONS, sectionColor } from "../../../lib/sections";
-import { getSettings } from "../../../lib/settings";
 import { weakness } from "../../../lib/weakness";
 import { labelCls, panelCls } from "../../ui";
+import { gate } from "../../../lib/gate";
 
 export const metadata: Metadata = { title: "Weak areas" };
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ const barColor = (s: number) => (s >= 3.8 ? "#d95926" : s >= 3 ? "#c98500" : "#4
 
 export default async function WeakPage({ searchParams }: { searchParams: Promise<{ section?: string; all?: string }> }) {
   const q = await searchParams;
-  const settings = await getSettings();
+  const settings = await gate("weak");
   const list = (await weakness(today(settings))).filter((w) => !q.section || w.section === q.section);
   const evidence = (w: (typeof list)[number]) => w.confidence || w.answered || w.mistakes;
   const ranked = [...list].sort((a, b) => b.score - a.score || a.topic_id.localeCompare(b.topic_id));

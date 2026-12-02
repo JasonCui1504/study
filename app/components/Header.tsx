@@ -4,22 +4,37 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { api } from "../ui";
+import type { Features } from "../../lib/features";
+import { useFeatures } from "./AppConfig";
+import CommandPalette from "./CommandPalette";
 import StudySession, { type OpenSession } from "./StudySession";
 
-const LINKS = [
-  { href: "/", label: "Dashboard" },
-  { href: "/review", label: "Flashcards", also: ["/decks"] },
-  { href: "/practice", label: "Practice", also: ["/weak"] },
-  { href: "/books", label: "Books" },
-  { href: "/schedule", label: "Schedule" },
-  { href: "/outline", label: "Outline" },
-  { href: "/exams", label: "Exams" },
-  { href: "/mistakes", label: "Mistakes" },
-  { href: "/stats", label: "Stats" },
-];
+type NavLink = { href: string; label: string; also?: string[] };
+
+/** The menu, with switched-off features left out. */
+function navLinks(f: Features): NavLink[] {
+  const practice = (["practice", "qbank", "cars", "weak"] as const).find((k) => f[k]);
+  const practiceHref = { practice: "/practice", qbank: "/practice/questions", cars: "/practice/cars", weak: "/weak" };
+  const links: (NavLink | false)[] = [
+    { href: "/", label: "Dashboard" },
+    f.today && { href: "/today", label: "Today" },
+    f.flashcards && { href: "/review", label: "Flashcards", also: ["/decks"] },
+    !!practice && { href: practiceHref[practice], label: "Practice", also: ["/practice", "/weak"] },
+    f.mistakes && { href: "/mistakes", label: "Mistakes" },
+    f.exams && { href: "/exams", label: "Exams" },
+    f.schedule && { href: "/schedule", label: "Schedule" },
+    f.books && { href: "/books", label: "Books" },
+    f.outline ? { href: "/outline", label: "Outline", also: ["/topics"] } : f.notes && { href: "/topics", label: "Notes" },
+    f.reference && { href: "/reference", label: "Reference" },
+    f.stats && { href: "/stats", label: "Stats" },
+  ];
+  return links.filter((l): l is NavLink => !!l);
+}
 
 export default function Header({ open, timeZone }: { open: OpenSession | null; timeZone: string }) {
   const path = usePathname();
+  const features = useFeatures();
+  const LINKS = navLinks(features);
 
   // "Today" follows the browser's time zone, so keep the saved one in step.
   useEffect(() => {
@@ -32,7 +47,7 @@ export default function Header({ open, timeZone }: { open: OpenSession | null; t
     window.location.href = "/login";
   }
 
-  const link = (l: { href: string; label: string; also?: string[] }) => {
+  const link = (l: NavLink) => {
     const active = l.href === "/" ? path === "/" : [l.href, ...(l.also ?? [])].some((h) => path.startsWith(h));
     return (
       <Link
@@ -48,13 +63,22 @@ export default function Header({ open, timeZone }: { open: OpenSession | null; t
 
   return (
     <header className="sticky top-0 z-50 border-b border-line bg-canvas/90 backdrop-blur-sm">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-6xl items-center 2xl:max-w-[90rem] gap-5 px-4 sm:px-6">
         <Link href="/" className="whitespace-nowrap text-sm font-medium uppercase tracking-widest text-prose transition-colors duration-200 hover:text-accent">
           MCAT<span className="text-faint"> · Study</span>
         </Link>
-        <nav className="hidden items-center gap-5 xl:flex">{LINKS.map(link)}</nav>
+        <nav className="hidden items-center gap-4 2xl:flex">{LINKS.map(link)}</nav>
         <div className="ml-auto flex items-center gap-4">
-          <StudySession open={open} compact />
+          {features.capture && (
+            <button
+              onClick={() => window.dispatchEvent(new Event("palette:open"))}
+              className="flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-xs text-faint transition-colors hover:border-faint hover:text-prose"
+              title="Quick capture: go anywhere or log something (⌘K / Ctrl+K)"
+            >
+              +<span className="hidden font-mono text-[10px] md:inline">⌘K</span>
+            </button>
+          )}
+          {features.timer && <StudySession open={open} compact />}
           <Link href="/settings" className={`text-sm ${path.startsWith("/settings") ? "text-accent" : "text-faint hover:text-prose"}`} title="Settings">
             ⚙
           </Link>
@@ -63,7 +87,8 @@ export default function Header({ open, timeZone }: { open: OpenSession | null; t
           </button>
         </div>
       </div>
-      <nav className="scrollbar-none flex gap-5 overflow-x-auto border-t border-line px-4 py-2.5 xl:hidden">{LINKS.map(link)}</nav>
+      <nav className="scrollbar-none flex gap-5 overflow-x-auto border-t border-line px-4 py-2.5 2xl:hidden">{LINKS.map(link)}</nav>
+      {features.capture && <CommandPalette sessionOpen={!!open} />}
     </header>
   );
 }

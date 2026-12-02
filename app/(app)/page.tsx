@@ -13,6 +13,16 @@ import { cardCounts, missedCount, retention30, tasksBetween, today, trends } fro
 import { sectionColor, SECTIONS } from "../../lib/sections";
 import { weakness } from "../../lib/weakness";
 import { getSettings } from "../../lib/settings";
+import CheckinPanel from "../components/CheckinForm";
+import LogisticsChecklist from "../components/LogisticsChecklist";
+import ProjectionPanel from "../components/ProjectionPanel";
+import ResourcesPanel from "../components/ResourcesPanel";
+import Scorecard from "../components/Scorecard";
+import { burnoutWarning, checkinsBetween } from "../../lib/checkin";
+import { pointsAvailable, projection } from "../../lib/projection";
+import { dueMistakeCount } from "../../lib/requiz";
+import { progressByDay } from "../../lib/sprint";
+import { addDays } from "../../lib/time";
 import { daysBetween, hm, niceDate } from "../../lib/time";
 import { btnCls, labelCls, panelCls } from "../ui";
 
@@ -31,7 +41,14 @@ function Tile({ label, value, sub, children }: { label: string; value: React.Rea
 
 export default async function Dashboard() {
   const settings = await getSettings();
+  const f = settings.features;
   const t = today(settings);
+  const [progress, checkins, proj, quizDue] = await Promise.all([
+    f.targets ? progressByDay(addDays(t, -13), t) : null,
+    f.checkin ? checkinsBetween(addDays(t, -3), t) : [],
+    f.projection ? projection(t, settings.exam_date) : null,
+    f.requiz && f.mistakes ? dueMistakeCount(t) : 0,
+  ]);
   const [tr, cards, retention, todays, missed, open, ratings, lastExam, books, weak] = await Promise.all([
     trends(settings),
     cardCounts(settings),
@@ -89,7 +106,24 @@ export default async function Dashboard() {
         )}
       </div>
 
-      <StudySession open={open} />
+      {f.timer && <StudySession open={open} />}
+
+      {(f.today || quizDue > 0) && (
+        <div className="flex flex-wrap gap-2">
+          {f.today && (
+            <Link href="/today" className="rounded-full border border-accent/70 bg-accent-dim/40 px-4 py-1.5 text-sm text-prose transition-colors hover:bg-accent-dim">
+              Open Today: what to do next →
+            </Link>
+          )}
+          {quizDue > 0 && (
+            <Link href="/mistakes/quiz" className="rounded-full border border-line px-4 py-1.5 text-sm text-subtle transition-colors hover:border-accent hover:text-prose">
+              🔁 {quizDue} {quizDue === 1 ? "mistake" : "mistakes"} to re-quiz
+            </Link>
+          )}
+        </div>
+      )}
+
+      {progress && <Scorecard days={progress} targets={settings.targets} />}
 
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
         <Tile label="Today" value={hm(tr.today)} sub={plannedToday ? `of ${hm(plannedToday)} planned` : "nothing planned"} />
@@ -104,6 +138,8 @@ export default async function Dashboard() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr] [&>*]:min-w-0">
+        <div className="space-y-6">
+        {f.schedule && (
         <section className={panelCls}>
           <div className="mb-2 flex items-center">
             <h2 className="text-base font-medium text-prose">Today&apos;s plan</h2>
@@ -124,7 +160,7 @@ export default async function Dashboard() {
           )}
           <TaskList
             tasks={todays}
-            sessionOpen={!!open}
+            sessionOpen={!!open || !f.timer}
             empty={
               settings.exam_date ? (
                 <span>
@@ -141,14 +177,30 @@ export default async function Dashboard() {
             }
           />
         </section>
+        )}
+          {f.projection && <ProjectionPanel proj={proj} upside={pointsAvailable([], proj)} compact />}
+          {f.taper && countdown != null && countdown >= 0 && countdown <= 21 && <LogisticsChecklist done={settings.logistics_done} daysLeft={countdown} />}
+          {f.resources && <ResourcesPanel links={settings.links} />}
+        </div>
 
         <div className="space-y-6">
+          {f.checkin && (
+            <CheckinPanel
+              date={t}
+              today={checkins.find((c) => c.date === t) ?? null}
+              yesterday={checkins.find((c) => c.date === addDays(t, -1)) ?? null}
+              warning={burnoutWarning(checkins, t)}
+            />
+          )}
+          {f.flashcards && (
           <section className={panelCls}>
             <div className="flex items-center">
               <h2 className="text-base font-medium text-prose">Flashcards</h2>
-              <Link href="/m" className="ml-auto text-xs text-faint hover:text-prose sm:hidden">
-                Phone view →
-              </Link>
+              {f.phone && (
+                <Link href="/m" className="ml-auto text-xs text-faint hover:text-prose sm:hidden">
+                  Phone view →
+                </Link>
+              )}
               <Link href="/decks" className="ml-auto hidden text-xs text-faint hover:text-prose sm:inline">
                 Decks →
               </Link>
@@ -174,7 +226,9 @@ export default async function Dashboard() {
               {retention == null ? "Retention appears after your first reviews." : `30-day retention ${Math.round(retention * 100)}%`}
             </p>
           </section>
+          )}
 
+          {f.weak && (
           <section className={panelCls}>
             <div className="flex items-center">
               <h2 className="text-base font-medium text-prose">Weak areas</h2>
@@ -211,7 +265,9 @@ export default async function Dashboard() {
               </p>
             )}
           </section>
+          )}
 
+          {f.outline && (
           <section className={panelCls}>
             <div className="flex items-center">
               <h2 className="text-base font-medium text-prose">Sections</h2>
@@ -250,8 +306,9 @@ export default async function Dashboard() {
               </p>
             )}
           </section>
+          )}
 
-          {books.length > 0 && (
+          {f.books && books.length > 0 && (
             <section className={panelCls}>
               <div className="flex items-center">
                 <h2 className="text-base font-medium text-prose">Books</h2>
@@ -292,9 +349,11 @@ export default async function Dashboard() {
       <section className={panelCls}>
         <div className="mb-3 flex items-center">
           <h2 className="text-base font-medium text-prose">Study time</h2>
-          <Link href="/stats" className="ml-auto text-xs text-faint hover:text-prose">
-            All stats →
-          </Link>
+          {f.stats && (
+            <Link href="/stats" className="ml-auto text-xs text-faint hover:text-prose">
+              All stats →
+            </Link>
+          )}
         </div>
         <div className="grid gap-8 lg:grid-cols-[auto_1fr]">
           <div className="min-w-0">

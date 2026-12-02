@@ -5,6 +5,38 @@ A personal MCAT study tool built with the same stack and look as the photography
 
 ## Features
 
+Every feature below can be switched on or off in **Settings → Features** (switching one off hides it from the menu,
+dashboard and ⌘K palette and sends its pages to Settings; no data is deleted).
+
+### Sprint tools
+
+- **Today (`/today`).** The day in order: flashcards, mistake re-quiz, the plan's blocks, CARS and question targets,
+  then the evening check-in. "Next up" is the first unfinished step, with one button to start it (and its timer).
+- **Daily targets & scorecard.** Daily goals for study hours, cards reviewed, questions and CARS passages (Settings →
+  Sprint), progress bars on the dashboard and Today, and a 14-day grid of the days you hit them.
+- **Focus timer.** Focus/break cycles (25/5, 50/10, 90/15 or your own) inside the study timer, with a chime and a
+  browser notification at each switch. Ending a session offers "count focus time only".
+- **Quick capture (⌘K / Ctrl+K, or the + button).** Jump to any page, topic or reference sheet, start or end the
+  timer, open a resource, or log a question set, CARS passage, mistake, flashcard or check-in without leaving the page.
+- **Score projection.** A projected range from your full-lengths (recent and AAMC ones weigh more, half the trend is
+  carried to test day) and "where the points are": topics ranked by weakness × how much room their section has left.
+  On Exams and the dashboard (`lib/projection.ts`).
+- **Mistake re-quiz (`/mistakes/quiz`).** Logged mistakes come back after 1, 3, 7, 14 and 30 days while you keep
+  getting them right; a miss restarts the ladder (`lib/requiz-schedule.ts`).
+- **Reference sheets (`/reference`).** Searchable physics and gen-chem equations, amino acids, hormones, psych/soc terms
+  and lab techniques; any line becomes a flashcard in one click (`lib/reference.ts`).
+- **Topic notes (`/topics`).** Notes on each outline topic (saved as you type), its confidence, cards, mistakes, bank
+  questions and accuracy on one page. Topic names in the Outline link there.
+- **Resources hub.** Editable links (UWorld, AAMC, Khan Academy, Jack Westin…) on the dashboard and in ⌘K.
+- **Daily check-in.** Sleep, energy, stress, a win and one fix for tomorrow (shown the next morning). A burnout warning
+  appears after a few short-sleep / low-energy / high-stress days, and Stats shows 30 days of check-ins next to study
+  hours and full-lengths.
+- **Rest days & taper.** When rebuilding the plan: a weekly light day at half time, a final week that ramps down
+  (80% → 40%), the last full-length at least a week out, and logistics tasks 14, 7 and 2 days before. A test-day
+  checklist appears on the dashboard and Today in the last three weeks.
+
+### Core
+
 - **Dashboard.** Exam countdown and a **"I'm starting to study"** button that runs a live timer until you end it.
   The timer is stored on the server, so it survives reloads and works across devices. Ending a session asks what you
   studied (section, topic, notes), and you can lower the minutes if you took a break. The header has a compact
