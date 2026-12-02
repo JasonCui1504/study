@@ -8,14 +8,28 @@ A personal MCAT study tool built with the same stack and look as the photography
 - **Dashboard.** Exam countdown and a **"I'm starting to study"** button that runs a live timer until you end it.
   The timer is stored on the server, so it survives reloads and works across devices. Ending a session asks what you
   studied (section, topic, notes), and you can lower the minutes if you took a break. The header has a compact
-  start/stop control on every page. The dashboard also shows today's plan, cards due, section progress, a study-time
-  heatmap and weekly hours.
-- **Trends.** These come from logged study sessions: today, this week vs. plan, a 7-day average with change vs. the
-  prior 7 days, a 6-week trend (least-squares slope of weekly hours), 14-day plan adherence and a streak.
-- **Flashcards.** Spaced repetition with FSRS (`ts-fsrs`, the algorithm modern Anki uses). Basic and cloze
+  start/stop control on every page. The dashboard also shows today, this week vs. plan and your streak, today's plan,
+  cards due, your weakest topics, section progress, a study-time heatmap and weekly hours.
+- **Flashcards** (Review and Decks under one tab). Spaced repetition with FSRS (`ts-fsrs`, the algorithm modern Anki uses). Basic and cloze
   (`{{c1::…}}`) cards, images by URL, sub/superscripts (`H_{2}O`, `x^{2}`) and keyboard review
   (space, 1–4, Z to undo). Modes: due, struggling and cram. CSV/TSV and Anki plain-text import. Four starter decks
   (amino acids, physics/gen-chem equations, biochem, psych/soc) are seeded on first run.
+- **Phone view (`/m`).** Flashcard review sized for a phone: tap the card to flip, grade buttons at the bottom within
+  thumb reach, deck/section/mode in a bottom sheet, safe-area padding for the notch and home indicator. Open
+  study.jascui.com/m on your phone and use Share → Add to Home Screen; it has its own manifest, so the icon opens
+  straight into review. Signing in from there returns you to `/m`.
+- **Practice.**
+  - *Question log*: log sets done anywhere (UWorld, AAMC packs, books): source, section, topic, questions, correct,
+    minutes. Shows 7-day volume and accuracy, accuracy by section and the lowest-scoring topics.
+  - *Question bank*: bring in questions from online. Fetch a public page by URL, or paste what you copied (needed for
+    sites behind a login). The importer finds numbered questions, lettered choices (also all on one line), answers
+    (`Answer: B`, `*B.`, `✓`, or an answer key at the end), explanations and `Passage I` groups; CSV/TSV and JSON work
+    too. You check and fix each question in an editor before saving. Practise new, missed or shuffled questions;
+    answers are recorded, and any miss can go to the mistake log in one click.
+  - *CARS*: one entry per passage with time (min:sec) and score; average time vs. the 10-minute target, accuracy by
+    discipline and over time.
+  - *Weak areas*: every outline topic scored 1 (strong) – 5 (weak) from confidence, practice accuracy, recent mistakes
+    and the section's last full-length scores (`lib/weakness.ts`). The planner uses this score.
 - **Schedule.** Set your exam date and hours per weekday and it generates a plan in three phases: content review over
   every AAMC outline topic (more time for low-confidence topics), practice sets, then weekly full-lengths with review
   days. Daily flashcards and CARS run throughout. Month, week (hourly, drag to move or resize) and agenda views.
@@ -27,8 +41,12 @@ A personal MCAT study tool built with the same stack and look as the photography
   up into their chapter, so mastering every section masters the chapter. Progress shows on the dashboard.
 - **Outline.** The AAMC content outline (144 science topics plus CARS skills) with 1–5 confidence ratings and
   "content reviewed" ticks. These drive the planner.
-- **Exams.** Full-length and section-bank scores (118–132 per section, 472–528 total) with trend charts.
-- **Mistakes.** Mistake log by reason and topic; any entry can become a flashcard in one click.
+- **Exams.** Full-length and section-bank scores (118–132 per section, 472–528 total) with trend charts, and how many
+  mistakes are logged per exam. An **AAMC materials** checklist (editable) tracks which official exams, section banks
+  and packs are used; logging an exam as an AAMC one ticks it off. The planner saves unused AAMC full-lengths for the
+  last full-length slots and labels earlier ones third-party.
+- **Mistakes.** Mistake log by reason, topic and exam; filtering by an exam shows its review and can mark it done.
+  Any entry can become a flashcard in one click.
 - **Stats.** Year heatmap, weekly hours by section, review counts and retention, and an editable session log with
   manual time entry.
 

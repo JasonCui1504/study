@@ -1,42 +1,10 @@
 import { addCards, type NewCard } from "../../../../lib/card-store";
+import { parseDelimited } from "../../../../lib/delimited";
 import { bad, body, id, route, str } from "../../../../lib/route";
 
 // Imports pasted or uploaded text: CSV/TSV with front, back[, tags] columns,
 // or an Anki "Notes in Plain Text" export (tab-separated, # header lines,
 // HTML fields). Cloze notes ({{c1::…}}) are detected automatically.
-
-/** Splits delimited text, honouring double-quoted fields with embedded delimiters, quotes and newlines. */
-function parseDelimited(text: string, delim: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let field = "";
-  let quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (quoted) {
-      if (ch === '"' && text[i + 1] === '"') {
-        field += '"';
-        i++;
-      } else if (ch === '"') quoted = false;
-      else field += ch;
-    } else if (ch === '"' && field === "") quoted = true;
-    else if (ch === delim) {
-      row.push(field);
-      field = "";
-    } else if (ch === "\n" || ch === "\r") {
-      if (ch === "\r" && text[i + 1] === "\n") i++;
-      row.push(field);
-      rows.push(row);
-      row = [];
-      field = "";
-    } else field += ch;
-  }
-  if (field || row.length) {
-    row.push(field);
-    rows.push(row);
-  }
-  return rows;
-}
 
 /** Anki fields are HTML: keep line breaks, bold/italic, sub/superscripts; drop the rest. */
 function fromHtml(s: string): string {

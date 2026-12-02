@@ -3,6 +3,7 @@ import { mkdirSync } from "fs";
 import { dirname, resolve } from "path";
 import { seedBooks } from "./book-seed";
 import { seedStarterDeck } from "./starter-deck";
+import { seedAamc } from "./aamc";
 
 // Local dev uses a SQLite file (gitignored). Production points
 // STUDY_DATABASE_URL at a Turso/libSQL database, since Vercel's filesystem
@@ -157,7 +158,89 @@ const SCHEMA = [
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
   `CREATE INDEX IF NOT EXISTS book_sections_chapter ON book_sections (chapter_id)`,
+  // Practice question sets done elsewhere (UWorld, AAMC packs, …): how many, how many right.
+  `CREATE TABLE IF NOT EXISTS practice_sets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT '',
+    section TEXT NOT NULL DEFAULT '',
+    topic_id TEXT,
+    total INTEGER NOT NULL,
+    correct INTEGER NOT NULL,
+    minutes INTEGER,
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`,
+  `CREATE INDEX IF NOT EXISTS practice_sets_date ON practice_sets (date)`,
+  // The question bank: questions imported from online or typed in, answered in the app.
+  // choices is a JSON array of strings; answer is the index of the right one.
+  `CREATE TABLE IF NOT EXISTS questions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source TEXT NOT NULL DEFAULT '',
+    source_url TEXT NOT NULL DEFAULT '',
+    section TEXT NOT NULL DEFAULT '',
+    topic_id TEXT,
+    passage TEXT NOT NULL DEFAULT '',
+    stem TEXT NOT NULL,
+    choices TEXT NOT NULL DEFAULT '[]',
+    answer INTEGER,
+    explanation TEXT NOT NULL DEFAULT '',
+    tags TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`,
+  `CREATE TABLE IF NOT EXISTS question_attempts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    question_id INTEGER NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+    chosen INTEGER,
+    correct INTEGER NOT NULL,
+    seconds INTEGER NOT NULL DEFAULT 0,
+    local_date TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`,
+  `CREATE INDEX IF NOT EXISTS question_attempts_q ON question_attempts (question_id)`,
+  // CARS, one row per passage: timing and accuracy.
+  `CREATE TABLE IF NOT EXISTS cars_passages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    discipline TEXT NOT NULL DEFAULT 'humanities',
+    questions INTEGER NOT NULL,
+    correct INTEGER NOT NULL,
+    seconds INTEGER NOT NULL DEFAULT 0,
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`,
+  // Official AAMC materials: a checklist so none get used up by accident (seeded in lib/aamc.ts).
+  `CREATE TABLE IF NOT EXISTS aamc_materials (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'other',
+    section TEXT NOT NULL DEFAULT '',
+    sort INTEGER NOT NULL DEFAULT 0,
+    done INTEGER NOT NULL DEFAULT 0,
+    done_date TEXT,
+    exam_id INTEGER,
+    notes TEXT NOT NULL DEFAULT ''
+  )`,
 ];
+
+// Columns added after the first release. SQLite has no ADD COLUMN IF NOT EXISTS,
+// so each runs once and "duplicate column" errors are ignored.
+const MIGRATIONS = [
+  "ALTER TABLE mistakes ADD COLUMN exam_id INTEGER",
+  "ALTER TABLE mistakes ADD COLUMN question_id INTEGER",
+];
+
+async function migrate(client: Client) {
+  for (const sql of MIGRATIONS) {
+    try {
+      await client.execute(sql);
+    } catch (err) {
+      if (!/duplicate column/i.test(String(err))) throw err;
+    }
+  }
+}
 
 let ready: Promise<Client> | null = null;
 
@@ -167,7 +250,9 @@ async function init(): Promise<Client> {
   const client = createClient({ url, authToken: process.env.STUDY_DATABASE_AUTH_TOKEN });
   await client.execute("PRAGMA foreign_keys = ON");
   await client.batch(SCHEMA, "write");
+  await migrate(client);
   await seedStarterDeck(client);
+  await seedAamc(client);
   await seedBooks(client);
   return client;
 }

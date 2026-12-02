@@ -88,3 +88,12 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-up, .live-dot { animation: none; }
 }
+
+/* Phone flashcard view (app/m) */
+.phone-shell {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+.phone-shell .card-body .card-img {
+  max-height: 40dvh;
+}
