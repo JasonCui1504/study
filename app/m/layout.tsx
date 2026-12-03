@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { STUDY_COOKIE, verifySessionToken } from "../../lib/auth";
+import { gate } from "../../lib/gate";
 
 // The phone flashcard view: no site header or footer, sized to the screen
 // (including the notch and home indicator), with its own home-screen manifest
@@ -23,5 +24,6 @@ export const viewport: Viewport = {
 export default async function PhoneLayout({ children }: { children: React.ReactNode }) {
   const store = await cookies();
   if (!verifySessionToken(store.get(STUDY_COOKIE)?.value)) redirect("/login?next=/m");
+  await gate("flashcards", "phone");
   return <div className="phone-shell">{children}</div>;
 }

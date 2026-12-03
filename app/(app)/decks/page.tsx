@@ -5,6 +5,7 @@ import { sectionColor, sectionShort } from "../../../lib/sections";
 import { panelCls } from "../../ui";
 import FlashcardTabs from "../../components/FlashcardTabs";
 import NewDeck from "./NewDeck";
+import { gate } from "../../../lib/gate";
 
 export const metadata: Metadata = { title: "Decks" };
 export const dynamic = "force-dynamic";
@@ -12,6 +13,7 @@ export const dynamic = "force-dynamic";
 type DeckRow = { id: number; name: string; section: string; description: string; total: number; fresh: number; due: number; suspended: number };
 
 export default async function DecksPage() {
+  await gate("flashcards");
   const now = new Date().toISOString();
   const decks = await all<DeckRow>(
     `SELECT d.*,

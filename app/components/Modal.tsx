@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 
 export default function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   useEffect(() => {
@@ -8,7 +9,9 @@ export default function Modal({ title, onClose, children }: { title: string; onC
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
-  return (
+  // Portalled to <body> so a modal opened from the sticky header isn't trapped by its backdrop-filter.
+  if (typeof document === "undefined") return null;
+  return createPortal(
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={onClose}>
       <div
         role="dialog"
@@ -25,6 +28,7 @@ export default function Modal({ title, onClose, children }: { title: string; onC
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

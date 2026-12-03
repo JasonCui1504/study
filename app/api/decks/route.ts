@@ -1,6 +1,8 @@
-import { run } from "../../../lib/db";
+import { all, run } from "../../../lib/db";
 import { bad, body, route, str } from "../../../lib/route";
 import { SECTION_IDS } from "../../../lib/sections";
+
+export const GET = route(async () => ({ decks: await all<{ id: number; name: string }>("SELECT id, name FROM decks ORDER BY name") }));
 
 export const POST = route(async (request) => {
   const b = await body(request);

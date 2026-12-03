@@ -6,6 +6,7 @@ import { OUTLINE } from "../../../lib/outline";
 import { SECTIONS } from "../../../lib/sections";
 import { hm } from "../../../lib/time";
 import { api, errMsg } from "../../ui";
+import { useFeatures } from "../../components/AppConfig";
 
 type Rating = { confidence: number; done: boolean };
 
@@ -21,12 +22,15 @@ export default function OutlineClient({
   cards,
   mistakes,
   minutes,
+  notes,
 }: {
   ratings: Record<string, Rating>;
   cards: Record<string, number>;
   mistakes: Record<string, number>;
   minutes: Record<string, number>;
+  notes: Record<string, boolean>;
 }) {
+  const features = useFeatures();
   const [ratings, setRatings] = useState(initial);
   const [section, setSection] = useState<string>("bb");
   const [weakFirst, setWeakFirst] = useState(false);
@@ -120,7 +124,14 @@ export default function OutlineClient({
                           aria-label={`${t.name} reviewed`}
                         />
                         <span className="w-10 font-mono text-[11px] text-faint">{t.id}</span>
-                        <span className={`min-w-0 flex-1 text-sm ${r.done ? "text-subtle" : "text-prose"}`}>{t.name}</span>
+                        {features.notes ? (
+                          <Link href={`/topics/${t.id}`} className={`min-w-0 flex-1 text-sm hover:text-accent ${r.done ? "text-subtle" : "text-prose"}`} title="Notes, cards and mistakes for this topic">
+                            {t.name}
+                            {notes[t.id] && <span className="ml-1.5 text-[11px] text-faint" title="Has notes">✎</span>}
+                          </Link>
+                        ) : (
+                          <span className={`min-w-0 flex-1 text-sm ${r.done ? "text-subtle" : "text-prose"}`}>{t.name}</span>
+                        )}
                         <span className="flex items-center gap-2 text-[11px] text-faint">
                           {cards[t.id] ? (
                             <Link href={`/review?topic=${t.id}&mode=cram`} className="hover:text-prose" title="Cram this topic's cards">

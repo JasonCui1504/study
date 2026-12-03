@@ -3,11 +3,13 @@ import { notFound } from "next/navigation";
 import type { CardRow } from "../../../../lib/cards";
 import { all, one } from "../../../../lib/db";
 import DeckClient from "./DeckClient";
+import { gate } from "../../../../lib/gate";
 
 export const metadata: Metadata = { title: "Deck" };
 export const dynamic = "force-dynamic";
 
 export default async function DeckPage({ params }: { params: Promise<{ id: string }> }) {
+  await gate("flashcards");
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const deck = await one<{ id: number; name: string; section: string; description: string }>("SELECT * FROM decks WHERE id = ?", [id]);

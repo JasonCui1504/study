@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useFeatures } from "./AppConfig";
 
 /** Review and Decks are one "Flashcards" area; this switches between them. */
 export default function FlashcardTabs() {
   const path = usePathname();
+  const features = useFeatures();
   const tab = (href: string, label: string) => {
     const active = path.startsWith(href);
     return (
@@ -21,9 +23,11 @@ export default function FlashcardTabs() {
     <div className="mb-5 flex flex-wrap items-center gap-1">
       {tab("/review", "Review")}
       {tab("/decks", "Decks")}
+      {features.phone && (
       <Link href="/m" className="ml-auto text-xs text-faint hover:text-prose" title="A phone-sized review screen; add it to your home screen">
         📱 Phone view
       </Link>
+      )}
     </div>
   );
 }

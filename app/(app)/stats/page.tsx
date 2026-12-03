@@ -2,19 +2,21 @@ import type { Metadata } from "next";
 import { all, one } from "../../../lib/db";
 import { retention30, today, trends, type StudySession } from "../../../lib/queries";
 import { SECTIONS, GENERAL_COLOR } from "../../../lib/sections";
-import { getSettings } from "../../../lib/settings";
 import { addDays, hm } from "../../../lib/time";
 import Heatmap from "../../components/Heatmap";
 import WeeklyHours from "../../components/WeeklyHours";
 import { labelCls, panelCls } from "../../ui";
 import ReviewBars from "./ReviewBars";
 import Sessions from "./Sessions";
+import CheckinTrends from "../../components/CheckinTrends";
+import { checkinsBetween } from "../../../lib/checkin";
+import { gate } from "../../../lib/gate";
 
 export const metadata: Metadata = { title: "Stats" };
 export const dynamic = "force-dynamic";
 
 export default async function StatsPage() {
-  const settings = await getSettings();
+  const settings = await gate("stats");
   const t = today(settings);
   const [tr, retention, bySection, reviews, states, sessions, totals] = await Promise.all([
     trends(settings, 52),
@@ -41,6 +43,17 @@ export default async function StatsPage() {
   });
   const stateCount = (s: number) => Number(states.find((x) => Number(x.state) === s)?.n ?? 0);
 
+  const checkins = settings.features.checkin ? await checkinsBetween(addDays(t, -29), t) : [];
+  const flByDay = settings.features.checkin
+    ? Object.fromEntries(
+        (await all<{ date: string; cp: number | null; cars: number | null; bb: number | null; ps: number | null }>(
+          "SELECT date, cp, cars, bb, ps FROM exams WHERE kind = 'full_length' AND date >= ?",
+          [addDays(t, -29)]
+        ))
+          .filter((e) => [e.cp, e.cars, e.bb, e.ps].every((v) => v != null))
+          .map((e) => [e.date, Number(e.cp) + Number(e.cars) + Number(e.bb) + Number(e.ps)])
+      )
+    : {};
   return (
     <div className="space-y-6">
       <h1 className="text-xl font-medium text-prose">Stats</h1>
@@ -114,6 +127,9 @@ export default async function StatsPage() {
         <ReviewBars days={reviewDays} />
       </section>
 
+      {settings.features.checkin && (
+        <CheckinTrends rows={checkins} today={t} hours={Object.fromEntries(tr.heatmap.filter((h) => h.minutes > 0).map((h) => [h.date, h.minutes]))} exams={flByDay} />
+      )}
       <Sessions sessions={sessions} today={t} />
     </div>
   );
