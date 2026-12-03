@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FEATURES, featureLabel, type FeatureId } from "../../../lib/features";
+import StartFresh from "./StartFresh";
 import type { Settings } from "../../../lib/settings";
 import { niceDate } from "../../../lib/time";
 import { api, btnCls, errMsg, ghostCls, inputCls, labelCls, panelCls, quietBtnCls } from "../../ui";
@@ -10,7 +11,7 @@ import { api, btnCls, errMsg, ghostCls, inputCls, labelCls, panelCls, quietBtnCl
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const toTime = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
-export default function SettingsClient({ settings, feedUrl, off }: { settings: Settings; feedUrl: string; off: string }) {
+export default function SettingsClient({ settings, feedUrl, off, cleared }: { settings: Settings; feedUrl: string; off: string; cleared: boolean }) {
   const router = useRouter();
   const [s, setS] = useState(settings);
   const [offDay, setOffDay] = useState("");
@@ -83,6 +84,11 @@ export default function SettingsClient({ settings, feedUrl, off }: { settings: S
     <div className="mx-auto max-w-3xl space-y-6">
       <h1 className="text-xl font-medium text-prose">Settings</h1>
 
+      {cleared && (
+        <p className="rounded border border-[#5fb877]/40 bg-[#5fb877]/10 px-3 py-2 text-sm text-subtle">
+          All clear. Set your exam date and hours below, then build your schedule from blocks on the Schedule page.
+        </p>
+      )}
       {off && !s.features[off as FeatureId] && (
         <p className="rounded border border-[#c98500]/40 bg-[#c98500]/10 px-3 py-2 text-sm text-subtle">
           <strong className="text-prose">{featureLabel(off)}</strong> is switched off. Turn it back on under Features below to open that page.
@@ -367,6 +373,8 @@ export default function SettingsClient({ settings, feedUrl, off }: { settings: S
       )}
 
       <p className="text-xs text-faint">Time zone: {s.time_zone} (follows this browser)</p>
+
+      <StartFresh />
     </div>
   );
 }

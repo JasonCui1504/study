@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { KIND_LABELS, type TaskKind } from "../../lib/planner";
+import { isStudy, KIND_LABELS, type TaskKind } from "../../lib/planner";
 import { sectionColor, sectionShort } from "../../lib/sections";
 import { clock, hm } from "../../lib/time";
 import type { Task } from "../../lib/queries";
@@ -51,7 +51,7 @@ export default function TaskList({ tasks, sessionOpen, empty }: { tasks: Task[];
               {hm(t.duration_min)} · {sectionShort(t.section)} · {KIND_LABELS[t.kind as TaskKind] ?? "Other"}
             </p>
           </div>
-          {!t.done && !sessionOpen && t.kind !== "exam" && t.kind !== "rest" && (
+          {!t.done && !sessionOpen && isStudy(t.kind) && (
             <button
               disabled={busy === t.id}
               onClick={() => act(t.id, () => startSession({ task_id: t.id, section: t.section, topic_id: t.topic_id }))}

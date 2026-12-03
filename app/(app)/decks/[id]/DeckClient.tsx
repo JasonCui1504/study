@@ -8,6 +8,7 @@ import { plain } from "../../../../lib/markup";
 import { topic } from "../../../../lib/outline";
 import { sectionColor } from "../../../../lib/sections";
 import CardEditor, { emptyDraft, type CardDraft } from "../../../components/CardEditor";
+import AnkiImport from "../../../components/AnkiImport";
 import SectionSelect from "../../../components/SectionSelect";
 import { api, btnCls, errMsg, ghostCls, inputCls, labelCls, panelCls, quietBtnCls } from "../../../ui";
 
@@ -280,7 +281,13 @@ function Import({ deck, onDone }: { deck: Deck; onDone: () => void }) {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   return (
-    <div className={`${panelCls} space-y-3`}>
+    <div className="space-y-4">
+      <div className={`${panelCls} space-y-3`}>
+        <h3 className="text-sm font-medium text-prose">Anki package (.apkg)</h3>
+        <AnkiImport deck={{ id: deck.id, name: deck.name }} />
+      </div>
+      <div className={`${panelCls} space-y-3`}>
+      <h3 className="text-sm font-medium text-prose">Text, CSV or TSV</h3>
       <p className="text-sm text-subtle">
         Paste CSV/TSV (front, back, optional tags), or upload an Anki export (File → Export → <em>Notes in Plain Text</em>). Cloze notes are detected automatically.
       </p>
@@ -321,6 +328,7 @@ function Import({ deck, onDone }: { deck: Deck; onDone: () => void }) {
           {busy ? "Importing…" : "Import"}
         </button>
         {msg && <span className="text-xs text-faint">{msg}</span>}
+      </div>
       </div>
     </div>
   );

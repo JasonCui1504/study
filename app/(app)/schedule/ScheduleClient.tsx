@@ -2,14 +2,18 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { KIND_LABELS, type TaskKind } from "../../../lib/planner";
+import { isStudy, KIND_LABELS, type TaskKind } from "../../../lib/planner";
 import type { Task } from "../../../lib/queries";
-import { sectionColor, sectionShort, SECTIONS, GENERAL_COLOR } from "../../../lib/sections";
+import { sectionShort, SECTIONS, GENERAL_COLOR } from "../../../lib/sections";
 import { addDays, clock, hm, niceDate, weekStart } from "../../../lib/time";
 import RebuildPlan from "../../components/RebuildPlan";
 import TaskList from "../../components/TaskList";
-import { api, errMsg, ghostCls, quietBtnCls } from "../../ui";
+import { api, errMsg, ghostCls, inputCls, quietBtnCls } from "../../ui";
 import TaskForm from "./TaskForm";
+import BalancePanel from "./BalancePanel";
+import BlockPalette from "./BlockPalette";
+import { analyzeWeek } from "../../../lib/balance";
+import { blockBackground, blockColor, BUILTIN_BLOCKS, type BlockTemplate } from "../../../lib/blocks";
 
 type View = "month" | "week" | "agenda";
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -17,6 +21,16 @@ const HOUR_PX = 44;
 const FIRST_HOUR = 5;
 const LAST_HOUR = 24;
 const SNAP = 15;
+
+/** First start time on a day where `dur` minutes fit, from the study-day start, skipping blocks already there. */
+function firstFree(list: Task[], dur: number, from: number): number {
+  let at = from;
+  for (const t of list.filter((x) => x.start_min != null).sort((a, b) => a.start_min! - b.start_min!)) {
+    if (at + dur <= t.start_min!) break;
+    at = Math.max(at, t.start_min! + t.duration_min);
+  }
+  return Math.min(at, 23 * 60);
+}
 
 function shiftMonth(month: string, by: number) {
   const [y, m] = month.split("-").map(Number);
@@ -28,11 +42,17 @@ export default function ScheduleClient({
   today,
   examDate,
   dayStart,
+  customBlocks,
+  weeklyHours,
+  daysOff,
 }: {
   tasks: Task[];
   today: string;
   examDate: string | null;
   dayStart: number;
+  customBlocks: BlockTemplate[];
+  weeklyHours: number;
+  daysOff: string[];
 }) {
   const router = useRouter();
   const [tasks, setTasks] = useState(initial);
@@ -56,6 +76,16 @@ export default function ScheduleClient({
   const [editing, setEditing] = useState<(Partial<Task> & { date: string }) | null>(null);
   const [selected, setSelected] = useState<string | null>(today);
   const [error, setError] = useState("");
+  const [armed, setArmed] = useState<string | null>(null);
+  const [repeatWeeks, setRepeatWeeks] = useState("");
+  const blocks = useMemo(() => [...BUILTIN_BLOCKS, ...customBlocks], [customBlocks]);
+  const armedBlock = blocks.find((b) => b.key === armed) ?? null;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setArmed(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const byDate = useMemo(() => {
     const m = new Map<string, Task[]>();
@@ -75,6 +105,61 @@ export default function ScheduleClient({
     }
   }
 
+  /** Puts a block on the calendar: at `start`, or at the day's first free time when no time is given. */
+  async function place(key: string, date: string, start: number | null) {
+    const b = blocks.find((x) => x.key === key);
+    if (!b) return;
+    const at = start ?? (b.kind === "work" ? 9 * 60 : firstFree(byDate.get(date) ?? [], b.duration_min, dayStart));
+    const temp: Task = { id: -Date.now(), date, start_min: at, duration_min: b.duration_min, title: b.name, kind: b.kind, section: b.section, topic_id: null, notes: b.notes, done: 0, auto: 0 };
+    setTasks((ts) => [...ts, temp]);
+    setError("");
+    try {
+      await api("tasks", "POST", { title: b.name, date, start_min: at, duration_min: b.duration_min, kind: b.kind, section: b.section, notes: b.notes });
+      router.refresh();
+    } catch (err) {
+      setError(errMsg(err));
+      setTasks((ts) => ts.filter((t) => t.id !== temp.id));
+    }
+  }
+
+  async function weekAction(action: "repeat" | "clear") {
+    const start = weekStart(cursor);
+    setError("");
+    try {
+      if (action === "clear") {
+        if (!confirm("Remove every unfinished block in this week (WORK included)?")) return;
+        await api("tasks/week", "POST", { action, start });
+      } else {
+        const weeks = Number(repeatWeeks);
+        if (!weeks) return;
+        const r = await api<{ added: number }>("tasks/week", "POST", { action, start, weeks });
+        setError(`Copied ${r.added} blocks onto the next ${weeks} week${weeks === 1 ? "" : "s"}.`);
+        setRepeatWeeks("");
+      }
+      router.refresh();
+    } catch (err) {
+      setError(errMsg(err));
+    }
+  }
+
+  // Balance check for the week on screen (month view: the selected day's week).
+  const focusWeek = weekStart(view === "month" ? (selected ?? cursor) : view === "week" ? cursor : today);
+  const balance = useMemo(
+    () => analyzeWeek({ tasks, weekStart: focusWeek, today, examDate, weeklyHours, daysOff }),
+    [tasks, focusWeek, today, examDate, weeklyHours, daysOff]
+  );
+  const upcoming = useMemo(() => {
+    const out = [];
+    const first = weekStart(today);
+    for (let i = 0; i < 8; i++) {
+      const start = addDays(first, i * 7);
+      if (examDate && start > examDate) break;
+      const b = analyzeWeek({ tasks, weekStart: start, today, examDate, weeklyHours, daysOff });
+      out.push({ start, worst: b.issues[0]?.level ?? null, count: b.issues.length, study: b.study });
+    }
+    return out;
+  }, [tasks, today, examDate, weeklyHours, daysOff]);
+
   const hasPlan = tasks.some((t) => t.auto);
   const title =
     view === "month"
@@ -86,7 +171,9 @@ export default function ScheduleClient({
     setCursor(view === "month" ? shiftMonth(cursor.slice(0, 7), by) + "-01" : addDays(cursor, by * 7));
 
   return (
-    <div className="space-y-4">
+    <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
+      <BlockPalette blocks={blocks} armed={armed} onArm={setArmed} />
+    <div className="min-w-0 space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-2 text-xl font-medium text-prose">Schedule</h1>
         <div className="flex rounded border border-line p-0.5">
@@ -110,7 +197,27 @@ export default function ScheduleClient({
             </button>
           </div>
         )}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {view === "week" && (
+            <>
+              <select value={repeatWeeks} onChange={(e) => setRepeatWeeks(e.target.value)} className={`${inputCls} py-1 text-xs`} title="Copy this week's blocks (WORK included) forward">
+                <option value="">Repeat this week…</option>
+                {[1, 2, 3, 4, 6, 8, 12].map((n) => (
+                  <option key={n} value={n}>
+                    onto the next {n} week{n === 1 ? "" : "s"}
+                  </option>
+                ))}
+              </select>
+              {repeatWeeks && (
+                <button onClick={() => weekAction("repeat")} className={quietBtnCls}>
+                  Copy
+                </button>
+              )}
+              <button onClick={() => weekAction("clear")} className="text-xs text-faint hover:text-red-400" title="Remove this week's unfinished blocks">
+                Clear week
+              </button>
+            </>
+          )}
           <button onClick={() => setEditing({ date: selected ?? today, start_min: dayStart, duration_min: 60 })} className={quietBtnCls}>
             + Task
           </button>
@@ -132,8 +239,34 @@ export default function ScheduleClient({
           <span className="h-2 w-2 rounded-full" style={{ background: GENERAL_COLOR }} />
           General (cards, full-lengths)
         </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-2 w-3 rounded-sm" style={{ background: blockBackground({ kind: "work", section: "" }) }} />
+          Work (not study time)
+        </span>
         {examDate && <span className="ml-auto text-faint">Exam {niceDate(examDate)}</span>}
       </div>
+
+      {armedBlock && (
+        <div className="sticky top-[7.5rem] z-30 flex flex-wrap items-center gap-2 rounded-lg border border-accent bg-accent-dim/90 px-3 py-2 text-sm text-prose backdrop-blur lg:top-20">
+          <span className="h-3 w-3 rounded-sm" style={{ background: blockColor(armedBlock) }} />
+          Placing <strong>{armedBlock.name}</strong>: {view === "agenda" ? "switch to Week or Month, then tap" : view === "week" ? "tap a time" : "tap a day"} to add it. Keep tapping to add more.
+          <button onClick={() => setArmed(null)} className="ml-auto rounded border border-line px-2 py-0.5 text-xs text-subtle hover:text-prose">
+            Done (Esc)
+          </button>
+        </div>
+      )}
+
+      <BalancePanel
+        balance={balance}
+        weekLabel={`Week of ${niceDate(focusWeek, { month: "short", day: "numeric" })}`}
+        upcoming={upcoming}
+        onFix={(f) => place(f.block, f.date, null)}
+        onPickWeek={(start) => {
+          setCursor(start);
+          setSelected(start);
+          if (view === "agenda") setView("week");
+        }}
+      />
 
       {error && <p className="text-sm text-red-400">{error}</p>}
       {!tasks.length && (
@@ -152,6 +285,8 @@ export default function ScheduleClient({
           onSelect={setSelected}
           onOpen={(t) => setEditing(t)}
           onMove={(id, date) => update(id, { date })}
+          onDropBlock={(key, date) => place(key, date, null)}
+          armed={armed}
         />
       )}
       {view === "week" && (
@@ -162,8 +297,10 @@ export default function ScheduleClient({
           byDate={byDate}
           dayStart={dayStart}
           onOpen={(t) => setEditing(t)}
-          onNew={(date, start_min) => setEditing({ date, start_min, duration_min: 60 })}
+          onNew={(date, start_min) => (armed ? place(armed, date, start_min) : setEditing({ date, start_min, duration_min: 60 }))}
           onChange={update}
+          onDropBlock={(key, date, start) => place(key, date, start)}
+          armed={!!armed}
         />
       )}
       {view === "agenda" && <Agenda today={today} byDate={byDate} onOpen={(t) => setEditing(t)} />}
@@ -182,11 +319,12 @@ export default function ScheduleClient({
 
       {editing && <TaskForm task={editing} onClose={() => setEditing(null)} />}
     </div>
+    </div>
   );
 }
 
 function Chip({ t, onOpen, draggable }: { t: Task; onOpen: (t: Task) => void; draggable?: boolean }) {
-  const color = sectionColor(t.section);
+  const color = blockColor(t);
   return (
     <button
       draggable={draggable}
@@ -197,7 +335,7 @@ function Chip({ t, onOpen, draggable }: { t: Task; onOpen: (t: Task) => void; dr
       }}
       title={`${t.title} · ${hm(t.duration_min)}`}
       className={`flex w-full items-center gap-1 truncate rounded-sm px-1 py-px text-left text-[10px] leading-4 text-prose ${t.done ? "opacity-45 line-through" : ""}`}
-      style={{ background: `${color}33`, borderLeft: `2px solid ${color}` }}
+      style={{ background: blockBackground(t, "33"), borderLeft: `2px solid ${color}` }}
     >
       <span className="truncate">{t.kind === "exam" ? "🎯 " : ""}{t.title}</span>
     </button>
@@ -213,6 +351,8 @@ function MonthView({
   onSelect,
   onOpen,
   onMove,
+  onDropBlock,
+  armed,
 }: {
   month: string;
   today: string;
@@ -222,6 +362,8 @@ function MonthView({
   onSelect: (d: string) => void;
   onOpen: (t: Task) => void;
   onMove: (id: number, date: string) => void;
+  onDropBlock: (key: string, date: string) => void;
+  armed: string | null;
 }) {
   const first = `${month}-01`;
   const gridStart = weekStart(first);
@@ -240,12 +382,12 @@ function MonthView({
         {Array.from({ length: weeks * 7 }, (_, i) => {
           const d = addDays(gridStart, i);
           const list = byDate.get(d) ?? [];
-          const mins = list.filter((t) => t.kind !== "exam" && t.kind !== "rest").reduce((a, t) => a + t.duration_min, 0);
+          const mins = list.filter((t) => isStudy(t.kind)).reduce((a, t) => a + t.duration_min, 0);
           const other = d.slice(0, 7) !== month;
           return (
             <div
               key={d}
-              onClick={() => onSelect(d)}
+              onClick={() => (armed ? onDropBlock(armed, d) : onSelect(d))}
               onDragOver={(e) => {
                 e.preventDefault();
                 setOver(d);
@@ -254,6 +396,8 @@ function MonthView({
               onDrop={(e) => {
                 e.preventDefault();
                 setOver(null);
+                const block = e.dataTransfer.getData("text/block");
+                if (block) return onDropBlock(block, d);
                 const id = Number(e.dataTransfer.getData("text/task"));
                 if (id) onMove(id, d);
               }}
@@ -280,14 +424,14 @@ function MonthView({
               {/* Phones: one dot per task. */}
               <div className="flex flex-wrap gap-0.5 sm:hidden">
                 {list.slice(0, 8).map((t) => (
-                  <span key={t.id} className={`h-1.5 w-1.5 rounded-full ${t.done ? "opacity-40" : ""}`} style={{ background: sectionColor(t.section) }} />
+                  <span key={t.id} className={`h-1.5 w-1.5 rounded-full ${t.done ? "opacity-40" : ""}`} style={{ background: blockColor(t) }} />
                 ))}
               </div>
             </div>
           );
         })}
       </div>
-      <p className="mt-2 text-[11px] text-faint">Drag a task to another day to move it · tap a day to see its tasks</p>
+      <p className="mt-2 text-[11px] text-faint">Drag a block from the left onto a day to add it · drag a task to another day to move it · tap a day to see its tasks</p>
     </section>
   );
 }
@@ -319,6 +463,8 @@ function WeekView({
   onOpen,
   onNew,
   onChange,
+  onDropBlock,
+  armed,
 }: {
   start: string;
   today: string;
@@ -328,7 +474,10 @@ function WeekView({
   onOpen: (t: Task) => void;
   onNew: (date: string, start_min: number) => void;
   onChange: (id: number, patch: Partial<Task>) => void;
+  onDropBlock: (key: string, date: string, start: number) => void;
+  armed: boolean;
 }) {
+  const [dropDay, setDropDay] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [nowMin, setNowMin] = useState<number | null>(null);
@@ -383,7 +532,7 @@ function WeekView({
         <div className="grid grid-cols-7">
           {days.map((d) => {
             const list = byDate.get(d) ?? [];
-            const mins = list.filter((t) => t.kind !== "exam" && t.kind !== "rest").reduce((a, t) => a + t.duration_min, 0);
+            const mins = list.filter((t) => isStudy(t.kind)).reduce((a, t) => a + t.duration_min, 0);
             return (
               <div key={d} className={`border-l border-line px-1 py-1.5 text-center ${d === examDate ? "bg-[#d55181]/15" : ""}`}>
                 <p className="text-[10px] uppercase tracking-wider text-faint">{niceDate(d, { weekday: "short" })}</p>
@@ -431,11 +580,26 @@ function WeekView({
             {days.map((d) => (
               <div
                 key={d}
-                className="relative border-l border-line"
+                className={`relative border-l border-line ${dropDay === d ? "bg-accent/15" : ""} ${armed ? "cursor-copy hover:bg-accent/10" : ""}`}
+                onDragOver={(e) => {
+                  if (!e.dataTransfer.types.includes("text/block")) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "copy";
+                  setDropDay(d);
+                }}
+                onDragLeave={() => setDropDay(null)}
+                onDrop={(e) => {
+                  const key = e.dataTransfer.getData("text/block");
+                  setDropDay(null);
+                  if (!key) return;
+                  e.preventDefault();
+                  const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
+                  onDropBlock(key, d, Math.min(23 * 60, FIRST_HOUR * 60 + Math.round(((y / HOUR_PX) * 60) / SNAP) * SNAP));
+                }}
                 onClick={(e) => {
                   if (e.target !== e.currentTarget) return;
                   const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
-                  onNew(d, FIRST_HOUR * 60 + Math.floor(((y / HOUR_PX) * 60) / 30) * 30);
+                  onNew(d, FIRST_HOUR * 60 + Math.floor(((y / HOUR_PX) * 60) / (armed ? SNAP : 30)) * (armed ? SNAP : 30));
                 }}
               >
                 {d === today && nowMin != null && nowMin >= FIRST_HOUR * 60 && (
@@ -450,7 +614,7 @@ function WeekView({
                 const p = preview(t);
                 const col = days.indexOf(p.date);
                 const dragging = drag?.id === t.id && drag.moved;
-                const color = sectionColor(t.section);
+                const color = blockColor(t);
                 const top = ((p.start - FIRST_HOUR * 60) / 60) * HOUR_PX;
                 const height = Math.max(16, (p.duration / 60) * HOUR_PX - 2);
                 return (
@@ -470,7 +634,7 @@ function WeekView({
                       height,
                       left: `calc(${(col / 7) * 100}% + ${dragging ? 2 : (lane / lanes) * (100 / 7)}${dragging ? "px" : "%"} + 1px)`,
                       width: dragging ? `calc(${100 / 7}% - 4px)` : `calc(${100 / 7 / lanes}% - 3px)`,
-                      background: `${color}40`,
+                      background: blockBackground(t),
                       borderLeft: `3px solid ${color}`,
                     }}
                     title={`${t.title}\n${clock(p.start)}–${clock(p.start + p.duration)} · ${KIND_LABELS[t.kind as TaskKind] ?? ""}`}
@@ -500,7 +664,7 @@ function WeekView({
         </div>
       </div>
       <p className="border-t border-line px-3 py-2 text-[11px] text-faint">
-        Drag a block to move it, drag its bottom edge to resize, click empty space to add · {all.length} tasks this week
+        Drag blocks in from the left · drag a block to move it, its bottom edge to resize · click empty space to add one · {all.length} blocks this week
       </p>
     </section>
   );
@@ -518,14 +682,14 @@ function Agenda({ today, byDate, onOpen }: { today: string; byDate: Map<string, 
             <h2 className="mb-2 flex items-baseline text-sm font-medium text-prose">
               {d === today ? "Today" : niceDate(d, { weekday: "long", month: "short", day: "numeric" })}
               <span className="ml-2 text-xs font-normal text-faint">
-                {hm(list.filter((t) => t.kind !== "exam" && t.kind !== "rest").reduce((a, t) => a + t.duration_min, 0))}
+                {hm(list.filter((t) => isStudy(t.kind)).reduce((a, t) => a + t.duration_min, 0))}
               </span>
             </h2>
             <ul className="space-y-1">
               {list.map((t) => (
                 <li key={t.id}>
                   <button onClick={() => onOpen(t)} className="flex w-full items-center gap-2 rounded px-1 py-1 text-left hover:bg-lift/50">
-                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: sectionColor(t.section) }} />
+                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: blockColor(t) }} />
                     <span className={`flex-1 truncate text-sm ${t.done ? "text-faint line-through" : "text-prose"}`}>{t.title}</span>
                     <span className="shrink-0 text-xs text-faint">
                       {t.start_min != null ? clock(t.start_min) : ""} · {hm(t.duration_min)}

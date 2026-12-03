@@ -23,7 +23,7 @@ export type PlanTask = {
   notes: string;
 };
 
-export const TASK_KINDS = ["content", "weak", "practice", "cars", "cards", "full_length", "review", "exam", "rest", "custom"] as const;
+export const TASK_KINDS = ["content", "weak", "practice", "cars", "cards", "full_length", "review", "exam", "rest", "work", "custom"] as const;
 export type TaskKind = (typeof TASK_KINDS)[number];
 
 export const KIND_LABELS: Record<TaskKind, string> = {
@@ -36,12 +36,35 @@ export const KIND_LABELS: Record<TaskKind, string> = {
   review: "Exam review",
   exam: "Exam day",
   rest: "Rest",
+  work: "Work (not study time)",
   custom: "Other",
 };
+
+/** Kinds that sit on the calendar but aren't study time (not counted in hours, no timer). */
+export const NON_STUDY_KINDS: readonly string[] = ["exam", "rest", "work"];
+export const isStudy = (kind: string) => !NON_STUDY_KINDS.includes(kind);
+export const NON_STUDY_SQL = "('exam', 'rest', 'work')";
 
 const FL_MIN = 450; // a full-length with breaks runs ~7.5 h
 const GAP_MIN = 15; // break between blocks
 const round15 = (m: number) => Math.max(15, Math.round(m / 15) * 15);
+const DAY_END = 23 * 60;
+
+/** Minutes free between `from` and 11 pm once the busy blocks are taken out. */
+function freeAfter(from: number, taken: { start: number; end: number }[]): number {
+  let free = Math.max(0, DAY_END - from);
+  for (const b of taken) free -= Math.max(0, Math.min(b.end, DAY_END) - Math.max(b.start, from));
+  return Math.max(0, free);
+}
+
+/** The first start at or after `at` where a block of `dur` minutes fits between the busy blocks (falls back to after the last one). */
+function nextFree(at: number, dur: number, taken: { start: number; end: number }[]): number {
+  for (const b of taken) {
+    if (at + dur <= b.start) return at;
+    if (b.end > at) at = b.end;
+  }
+  return at;
+}
 
 type Day = { date: string; minutes: number; phase: 1 | 2 | 3 };
 
@@ -58,9 +81,14 @@ export type PlanInput = {
   weakness?: Record<string, number>;
   /** unused AAMC full-lengths, in order; saved for the last full-length slots */
   aamcLeft?: string[];
+  /**
+   * Blocks already on the calendar that the plan keeps (WORK, things you placed by hand, done tasks), by date.
+   * New blocks are laid out around them; study ones also count toward that day's hours, WORK doesn't.
+   */
+  busy?: Record<string, { start: number; end: number; study: boolean }[]>;
 };
 
-export function buildPlan({ settings, today, confidence, doneTopics, fullLengthsTaken, weakness, aamcLeft = [] }: PlanInput): PlanTask[] {
+export function buildPlan({ settings, today, confidence, doneTopics, fullLengthsTaken, weakness, aamcLeft = [], busy = {} }: PlanInput): PlanTask[] {
   if (!settings.exam_date) throw new Error("Set your exam date in Settings first");
   const exam = settings.exam_date;
   const start = settings.plan_start && settings.plan_start > today ? settings.plan_start : today;
@@ -85,6 +113,10 @@ export function buildPlan({ settings, today, confidence, doneTopics, fullLengths
       }
       minutes = Math.round(minutes * taperFactor(daysBetween(d, exam)));
     }
+    // Time already taken: kept study blocks count toward the day's hours; nothing can go over WORK or other blocks.
+    const taken = busy[d] ?? [];
+    minutes -= taken.filter((b) => b.study).reduce((a, b) => a + (b.end - b.start), 0);
+    minutes = Math.min(minutes, freeAfter(settings.day_start_min, taken));
     if (minutes >= 30 && !off.has(d)) days.push({ date: d, minutes, phase: 1 });
   }
   if (!days.length) throw new Error("No study days before the exam: add hours in Settings");
@@ -306,10 +338,12 @@ export function buildPlan({ settings, today, confidence, doneTopics, fullLengths
     }
   }
 
-  // Lay the blocks out in time, with short breaks between.
+  // Lay the blocks out in time, with short breaks between, skipping over WORK and anything already placed.
   for (const s of slots) {
+    const taken = (busy[s.day.date] ?? []).slice().sort((a, b) => a.start - b.start);
     let at = dayStart;
     for (const b of s.blocks) {
+      at = nextFree(at, b.duration_min, taken);
       b.start_min = at;
       at += b.duration_min + GAP_MIN;
       out.push(b);

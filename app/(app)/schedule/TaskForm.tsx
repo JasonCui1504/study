@@ -73,7 +73,7 @@ export default function TaskForm({ task, onClose }: { task: Partial<Task> & { da
           </label>
           <label>
             <span className={labelCls}>Minutes</span>
-            <input type="number" min={5} max={720} step={15} value={f.duration} onChange={(e) => setF({ ...f, duration: e.target.value })} className={`${inputCls} mt-1 w-full`} />
+            <input type="number" min={5} max={720} step={5} value={f.duration} onChange={(e) => setF({ ...f, duration: e.target.value })} className={`${inputCls} mt-1 w-full`} />
           </label>
         </div>
         <div className="grid grid-cols-2 gap-2">

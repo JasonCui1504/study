@@ -13,6 +13,7 @@ import { cardCounts, missedCount, retention30, tasksBetween, today, trends } fro
 import { sectionColor, SECTIONS } from "../../lib/sections";
 import { weakness } from "../../lib/weakness";
 import { getSettings } from "../../lib/settings";
+import { isStudy } from "../../lib/planner";
 import CheckinPanel from "../components/CheckinForm";
 import LogisticsChecklist from "../components/LogisticsChecklist";
 import ProjectionPanel from "../components/ProjectionPanel";
@@ -71,7 +72,7 @@ export default async function Dashboard() {
   const bookChapters = books.reduce((a, b) => a + Number(b.total), 0);
   const bookMastered = books.reduce((a, b) => a + Number(b.mastered), 0);
   const countdown = settings.exam_date ? daysBetween(t, settings.exam_date) : null;
-  const plannedToday = todays.filter((x) => x.kind !== "exam" && x.kind !== "rest").reduce((a, x) => a + x.duration_min, 0);
+  const plannedToday = todays.filter((x) => isStudy(x.kind)).reduce((a, x) => a + x.duration_min, 0);
   const doneToday = todays.filter((x) => x.done).length;
   const weekPct = tr.weekPlanned ? Math.min(100, Math.round((tr.week / tr.weekPlanned) * 100)) : 0;
   const rating = new Map(ratings.map((r) => [r.topic_id, r]));
