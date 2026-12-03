@@ -1,31 +1,11 @@
 import { addCards, type NewCard } from "../../../../lib/card-store";
+import { fromHtml } from "../../../../lib/anki-html";
 import { parseDelimited } from "../../../../lib/delimited";
 import { bad, body, id, route, str } from "../../../../lib/route";
 
 // Imports pasted or uploaded text: CSV/TSV with front, back[, tags] columns,
 // or an Anki "Notes in Plain Text" export (tab-separated, # header lines,
 // HTML fields). Cloze notes ({{c1::…}}) are detected automatically.
-
-/** Anki fields are HTML: keep line breaks, bold/italic, sub/superscripts; drop the rest. */
-function fromHtml(s: string): string {
-  return s
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(div|p|li)>/gi, "\n")
-    .replace(/<(b|strong)>(.*?)<\/\1>/gi, "**$2**")
-    .replace(/<(i|em)>(.*?)<\/\1>/gi, "*$2*")
-    .replace(/<sup>(.*?)<\/sup>/gi, "^{$1}")
-    .replace(/<sub>(.*?)<\/sub>/gi, "_{$1}")
-    .replace(/<img[^>]*src="(https?:\/\/[^"]+)"[^>]*>/gi, "![]($1)")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&amp;/g, "&")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
 
 export const POST = route(async (request) => {
   const b = await body(request);

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { SHEETS, type RefEntry } from "../../../lib/reference";
 import { sectionColor } from "../../../lib/sections";
@@ -7,7 +8,18 @@ import AddCardDialog from "../../components/AddCardDialog";
 import { inputCls, panelCls } from "../../ui";
 
 /** The high-yield sheets: filter by sheet, search across all of them, turn any line into a card. */
-export default function ReferenceClient({ initialSheet, initialQuery, canCard }: { initialSheet: string; initialQuery: string; canCard: boolean }) {
+export default function ReferenceClient({
+  initialSheet,
+  initialQuery,
+  canCard,
+  tex,
+}: {
+  initialSheet: string;
+  initialQuery: string;
+  canCard: boolean;
+  /** KaTeX HTML for entries with a formula, keyed "sheet:term" (rendered on the server). */
+  tex: Record<string, string>;
+}) {
   const [sheet, setSheet] = useState(SHEETS.some((s) => s.id === initialSheet) ? initialSheet : "");
   const [q, setQ] = useState(initialQuery);
   const [card, setCard] = useState<RefEntry | null>(null);
@@ -34,6 +46,13 @@ export default function ReferenceClient({ initialSheet, initialQuery, canCard }:
           <p className="text-sm text-faint">High-yield equations, amino acids, hormones, psych/soc terms and lab techniques.{canCard && " + card turns a line into a flashcard."}</p>
         </div>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search all sheets…" className={`${inputCls} w-full sm:w-64`} autoFocus />
+        <Link
+          href={`/print/reference${sheet ? `?sheet=${sheet}` : ""}`}
+          target="_blank"
+          className="shrink-0 rounded border border-line px-3 py-1.5 text-sm text-subtle hover:border-accent hover:text-prose"
+        >
+          PDF {sheet ? "of this sheet" : "of all sheets"} ↗
+        </Link>
       </div>
       <div className="scrollbar-none flex gap-1 overflow-x-auto">
         {[{ id: "", title: "All" }, ...SHEETS].map((s) => (
@@ -59,7 +78,11 @@ export default function ReferenceClient({ initialSheet, initialQuery, canCard }:
               <li key={e.term} className="flex items-start gap-3 py-2.5">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-prose">{e.term}</p>
-                  <p className="text-sm text-subtle">{e.detail}</p>
+                  {tex[`${s.id}:${e.term}`] ? (
+                    <p className="ref-math overflow-x-auto py-0.5 text-subtle" title={e.detail} dangerouslySetInnerHTML={{ __html: tex[`${s.id}:${e.term}`] }} />
+                  ) : (
+                    <p className="text-sm text-subtle">{e.detail}</p>
+                  )}
                   {e.note && <p className="text-xs text-faint">{e.note}</p>}
                 </div>
                 {canCard && (

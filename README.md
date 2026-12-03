@@ -5,6 +5,9 @@ A personal MCAT study tool built with the same stack and look as the photography
 
 ## Features
 
+**Settings → Start fresh** clears the areas you pick (plan, blocks, cards, sessions, practice, exams, mistakes,
+books, outline ratings, check-ins, settings); your login and time zone stay. Type "clear" to confirm.
+
 Every feature below can be switched on or off in **Settings → Features** (switching one off hides it from the menu,
 dashboard and ⌘K palette and sends its pages to Settings; no data is deleted).
 
@@ -23,8 +26,10 @@ dashboard and ⌘K palette and sends its pages to Settings; no data is deleted).
   On Exams and the dashboard (`lib/projection.ts`).
 - **Mistake re-quiz (`/mistakes/quiz`).** Logged mistakes come back after 1, 3, 7, 14 and 30 days while you keep
   getting them right; a miss restarts the ladder (`lib/requiz-schedule.ts`).
-- **Reference sheets (`/reference`).** Searchable physics and gen-chem equations, amino acids, hormones, psych/soc terms
-  and lab techniques; any line becomes a flashcard in one click (`lib/reference.ts`).
+- **Reference sheets (`/reference`).** Searchable physics, gen-chem and biochem/genetics equations, amino acids,
+  hormones, psych/soc terms and lab techniques; any line becomes a flashcard in one click (`lib/reference.ts`).
+  Formulas are written in LaTeX and typeset with KaTeX on the server (`lib/reference-tex.ts`). `/print/reference` is a
+  white, two-column, letter-size version: pick sheets, hide notes, and "Save as PDF" opens the print dialog.
 - **Topic notes (`/topics`).** Notes on each outline topic (saved as you type), its confidence, cards, mistakes, bank
   questions and accuracy on one page. Topic names in the Outline link there.
 - **Resources hub.** Editable links (UWorld, AAMC, Khan Academy, Jack Westin…) on the dashboard and in ⌘K.
@@ -44,7 +49,12 @@ dashboard and ⌘K palette and sends its pages to Settings; no data is deleted).
   cards due, your weakest topics, section progress, a study-time heatmap and weekly hours.
 - **Flashcards** (Review and Decks under one tab). Spaced repetition with FSRS (`ts-fsrs`, the algorithm modern Anki uses). Basic and cloze
   (`{{c1::…}}`) cards, images by URL, sub/superscripts (`H_{2}O`, `x^{2}`) and keyboard review
-  (space, 1–4, Z to undo). Modes: due, struggling and cram. CSV/TSV and Anki plain-text import. Four starter decks
+  (space, 1–4, Z to undo). Modes: due, struggling and cram. CSV/TSV and Anki plain-text import, and **Anki package
+  import** (`.apkg`/`.colpkg`, Decks → Import from Anki): the file is read in the browser (`fflate`, `fzstd` and
+  sql.js served from `public/vendor`), both the old and the new collection formats; cards are rendered through
+  their note-type templates, clozes stay clozes, Anki's decks become decks (choose the depth), and review progress,
+  suspended cards and tags come along. Re-importing skips notes already here (`cards.ext_id`). Images and audio
+  aren't imported. Four starter decks
   (amino acids, physics/gen-chem equations, biochem, psych/soc) are seeded on first run.
 - **Phone view (`/m`).** Flashcard review sized for a phone: tap the card to flip, grade buttons at the bottom within
   thumb reach, deck/section/mode in a bottom sheet, safe-area padding for the notch and home indicator. Open
@@ -66,6 +76,13 @@ dashboard and ⌘K palette and sends its pages to Settings; no data is deleted).
   every AAMC outline topic (more time for low-confidence topics), practice sets, then weekly full-lengths with review
   days. Daily flashcards and CARS run throughout. Month, week (hourly, drag to move or resize) and agenda views.
   "Rebuild plan" redistributes missed tasks and keeps finished work and anything you moved by hand.
+  A **block palette** of best-practice blocks (content review per section, practice passages, question bank, AAMC
+  section bank, CARS, flashcards, weak-topic and mistake review, full-length and its review, breaks, rest day) drags
+  onto the week or month view, or tap a block and then tap the calendar. **WORK** blocks (and any custom block you
+  file under Work) are not study time: the planner schedules around them and they don't count toward hours. Make
+  your own blocks with **+ New block**. "Repeat this week" copies a week forward; "Clear week" empties it.
+  A **balance check** (`lib/balance.ts`) scores the week against the phase you're in (content / practice / final)
+  and lists what's missing or over-weighted, each with a one-click fix, plus a strip of the coming weeks.
   Subscribable `.ics` feed for Google/Apple Calendar.
 - **Books.** The 7 Princeton Review MCAT books, plus any you add, each broken into chapters and sections. Paste a
   table of contents (`Chapter 3: Enzymes`, `3.2 Kinetics`, indented lines) or add them one at a time. Mark each

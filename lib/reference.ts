@@ -2,7 +2,7 @@
 // formula or definition, and an optional note. Searchable on /reference and
 // one click from becoming a flashcard.
 
-export type RefEntry = { term: string; detail: string; note?: string };
+export type RefEntry = { term: string; detail: string; note?: string; tex?: string };
 export type RefSheet = { id: string; title: string; section: "cp" | "bb" | "ps" | ""; entries: RefEntry[] };
 
 export const SHEETS: RefSheet[] = [
@@ -124,6 +124,23 @@ export const SHEETS: RefSheet[] = [
     ],
   },
   {
+    id: "biochem",
+    title: "Biochem & genetics equations",
+    section: "bb",
+    entries: [
+      { term: "Michaelis–Menten", detail: "v = Vmax[S] / (Km + [S])", note: "Km = [S] at ½Vmax; lower Km means higher affinity.", tex: "v = \\dfrac{V_{\\max}[\\text{S}]}{K_m + [\\text{S}]}" },
+      { term: "Lineweaver–Burk", detail: "1/v = (Km/Vmax)(1/[S]) + 1/Vmax", note: "y-intercept 1/Vmax, x-intercept −1/Km, slope Km/Vmax.", tex: "\\dfrac{1}{v} = \\dfrac{K_m}{V_{\\max}}\\cdot\\dfrac{1}{[\\text{S}]} + \\dfrac{1}{V_{\\max}}" },
+      { term: "Catalytic efficiency", detail: "kcat = Vmax / [E]total; efficiency = kcat / Km", tex: "k_{\\text{cat}} = \\dfrac{V_{\\max}}{[\\text{E}]_{\\text{T}}} \\qquad \\text{efficiency} = \\dfrac{k_{\\text{cat}}}{K_m}" },
+      { term: "Competitive inhibition", detail: "Km ↑, Vmax unchanged", note: "Binds the active site; overcome by more substrate. Lines cross on the y-axis." },
+      { term: "Noncompetitive inhibition", detail: "Km unchanged, Vmax ↓", note: "Binds E and ES equally at an allosteric site. Lines cross on the x-axis." },
+      { term: "Uncompetitive inhibition", detail: "Km ↓, Vmax ↓ (same ratio)", note: "Binds only ES. Parallel lines." },
+      { term: "Mixed inhibition", detail: "Vmax ↓; Km ↑ or ↓", note: "Prefers E (Km ↑) or ES (Km ↓). Lines cross off the axes." },
+      { term: "Hill coefficient", detail: "n > 1 positive cooperativity, n = 1 none, n < 1 negative", note: "Hemoglobin: sigmoidal O₂ binding (n ≈ 2.8)." },
+      { term: "Hardy–Weinberg", detail: "p + q = 1;  p² + 2pq + q² = 1", note: "Assumes a large population, random mating, and no mutation, migration or selection.", tex: "p + q = 1 \\qquad p^2 + 2pq + q^2 = 1" },
+      { term: "Recombination frequency", detail: "% recombinant offspring ≈ map distance (1% = 1 cM)" },
+    ],
+  },
+  {
     id: "psych",
     title: "Psych/soc terms",
     section: "ps",
@@ -186,3 +203,56 @@ export const SHEETS: RefSheet[] = [
     ],
   },
 ];
+
+// LaTeX for entries with a formula, by term (rendered with KaTeX on the page and in the PDF).
+const TEX: Record<string, string> = {
+  "Kinematics (constant a)": String.raw`v = v_0 + at \qquad \Delta x = v_0 t + \tfrac12 a t^2 \qquad v^2 = v_0^2 + 2a\,\Delta x`,
+  "Newton's second law": String.raw`F_{\text{net}} = ma`,
+  Friction: String.raw`f_s \le \mu_s N \qquad f_k = \mu_k N`,
+  Incline: String.raw`F_{\parallel} = mg\sin\theta \qquad F_{\perp} = mg\cos\theta`,
+  "Centripetal acceleration / force": String.raw`a_c = \dfrac{v^2}{r} \qquad F_c = \dfrac{mv^2}{r}`,
+  Gravitation: String.raw`F = \dfrac{G m_1 m_2}{r^2}`,
+  Torque: String.raw`\tau = rF\sin\theta`,
+  Work: String.raw`W = Fd\cos\theta = \Delta KE`,
+  "Kinetic and potential energy": String.raw`KE = \tfrac12 mv^2 \qquad PE_{\text{grav}} = mgh \qquad PE_{\text{spring}} = \tfrac12 kx^2`,
+  Power: String.raw`P = \dfrac{W}{t} = Fv`,
+  "Momentum and impulse": String.raw`p = mv \qquad J = F\,\Delta t = \Delta p`,
+  "Hooke's law": String.raw`F = -kx`,
+  "Density / specific gravity": String.raw`\rho = \dfrac{m}{V} \qquad SG = \dfrac{\rho}{\rho_{\text{water}}}`,
+  Pressure: String.raw`P = \dfrac{F}{A} \qquad P = P_0 + \rho g h`,
+  "Buoyant force (Archimedes)": String.raw`F_b = \rho_{\text{fluid}}\, V_{\text{sub}}\, g`,
+  Continuity: String.raw`A_1 v_1 = A_2 v_2`,
+  Bernoulli: String.raw`P + \tfrac12 \rho v^2 + \rho g h = \text{const}`,
+  "Coulomb's law": String.raw`F = \dfrac{k q_1 q_2}{r^2}`,
+  "Electric field and potential": String.raw`E = \dfrac{F}{q} = \dfrac{kQ}{r^2} \qquad V = \dfrac{kQ}{r} \qquad \Delta U = q\,\Delta V \qquad V = Ed`,
+  "Ohm's law and power": String.raw`V = IR \qquad P = IV = I^2 R = \dfrac{V^2}{R}`,
+  Resistors: String.raw`R_s = R_1 + R_2 + \cdots \qquad \dfrac{1}{R_p} = \dfrac{1}{R_1} + \dfrac{1}{R_2} + \cdots`,
+  Capacitors: String.raw`C = \dfrac{Q}{V} \qquad C = \dfrac{\kappa \varepsilon_0 A}{d} \qquad U = \tfrac12 CV^2`,
+  Waves: String.raw`v = f\lambda \qquad T = \dfrac{1}{f}`,
+  "Sound intensity level": String.raw`\beta = 10\log_{10}\dfrac{I}{I_0}`,
+  "Doppler effect": String.raw`f' = f\,\dfrac{v \pm v_o}{v \mp v_s}`,
+  "Photon energy": String.raw`E = hf = \dfrac{hc}{\lambda}`,
+  "Index of refraction / Snell's law": String.raw`n = \dfrac{c}{v} \qquad n_1 \sin\theta_1 = n_2 \sin\theta_2`,
+  "Thin lens / mirror": String.raw`\dfrac{1}{f} = \dfrac{1}{o} + \dfrac{1}{i} \qquad m = -\dfrac{i}{o} \qquad P = \dfrac{1}{f}`,
+  "Radioactive decay": String.raw`N = N_0 \left(\tfrac12\right)^{t/t_{1/2}}`,
+  "Ideal gas law": String.raw`PV = nRT`,
+  "Dalton's law": String.raw`P_{\text{tot}} = \textstyle\sum P_i \qquad P_i = X_i\, P_{\text{tot}}`,
+  "Graham's law": String.raw`\dfrac{r_1}{r_2} = \sqrt{\dfrac{M_2}{M_1}}`,
+  "Gibbs free energy": String.raw`\Delta G = \Delta H - T\Delta S`,
+  "ΔG and equilibrium": String.raw`\Delta G^\circ = -RT\ln K \qquad \Delta G = \Delta G^\circ + RT\ln Q`,
+  "ΔG and cell potential": String.raw`\Delta G^\circ = -nFE^\circ`,
+  "Nernst equation": String.raw`E = E^\circ - \dfrac{0.0592}{n}\log Q`,
+  pH: String.raw`\text{pH} = -\log[\text{H}^+] \qquad \text{pH} + \text{pOH} = 14 \qquad K_w = [\text{H}^+][\text{OH}^-] = 10^{-14}`,
+  "Henderson–Hasselbalch": String.raw`\text{pH} = \text{p}K_a + \log\dfrac{[\text{A}^-]}{[\text{HA}]}`,
+  "Ka and Kb": String.raw`K_a K_b = K_w \qquad \text{p}K_a + \text{p}K_b = 14`,
+  Heat: String.raw`q = mc\,\Delta T \qquad q = mL`,
+  "Colligative properties": String.raw`\Delta T_b = iK_b m \qquad \Delta T_f = iK_f m \qquad \Pi = iMRT`,
+  "Raoult's law": String.raw`P_{\text{soln}} = X_{\text{solvent}}\, P^\circ_{\text{solvent}}`,
+  "Arrhenius equation": String.raw`k = A\,e^{-E_a/RT}`,
+  "Rate law": String.raw`\text{rate} = k[\text{A}]^m[\text{B}]^n \qquad t_{1/2} = \dfrac{0.693}{k}\ (\text{1st order})`,
+  "Beer–Lambert law": String.raw`A = \varepsilon l c`,
+  "Percent yield / molarity": String.raw`\%\,\text{yield} = \dfrac{\text{actual}}{\text{theoretical}} \times 100 \qquad M = \dfrac{\text{mol solute}}{\text{L solution}} \qquad M_1V_1 = M_2V_2`,
+  "Isoelectric point (pI)": String.raw`\text{pI} = \dfrac{\text{p}K_{a1} + \text{p}K_{a2}}{2}`,
+};
+
+for (const sheet of SHEETS) for (const e of sheet.entries) e.tex ??= TEX[e.term];

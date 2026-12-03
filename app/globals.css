@@ -97,3 +97,16 @@ body {
 .phone-shell .card-body .card-img {
   max-height: 40dvh;
 }
+
+/* KaTeX formulas on the reference sheets. */
+.ref-math .katex {
+  font-size: 1.12em;
+}
+.ref-eq {
+  display: inline-block;
+  white-space: nowrap;
+  margin-right: 1.6em;
+}
+.ref-eq:last-child {
+  margin-right: 0;
+}

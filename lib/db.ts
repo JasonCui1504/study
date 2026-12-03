@@ -233,6 +233,16 @@ const SCHEMA = [
     fix TEXT NOT NULL DEFAULT '',
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
+  // Schedule blocks you made yourself (the built-in ones are in lib/blocks.ts).
+  `CREATE TABLE IF NOT EXISTS block_templates (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'custom',
+    section TEXT NOT NULL DEFAULT '',
+    duration_min INTEGER NOT NULL DEFAULT 60,
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`,
 ];
 
 // Columns added after the first release. SQLite has no ADD COLUMN IF NOT EXISTS,
@@ -243,6 +253,9 @@ const MIGRATIONS = [
   // Mistake re-quiz (lib/requiz.ts): next date it comes back, and how many times in a row it was answered right.
   "ALTER TABLE mistakes ADD COLUMN quiz_due TEXT",
   "ALTER TABLE mistakes ADD COLUMN quiz_step INTEGER NOT NULL DEFAULT 0",
+  // Anki import: the source note's id ("guid" or "guid:template"), so importing the same deck again skips what's already here.
+  "ALTER TABLE cards ADD COLUMN ext_id TEXT",
+  "CREATE INDEX IF NOT EXISTS cards_ext ON cards (ext_id)",
 ];
 
 async function migrate(client: Client) {

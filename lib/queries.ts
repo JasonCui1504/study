@@ -1,5 +1,5 @@
 import { all, getDb, one } from "./db";
-import { buildPlan } from "./planner";
+import { buildPlan, isStudy, NON_STUDY_SQL } from "./planner";
 import { computeWeakness, loadWeaknessData } from "./weakness";
 import { getSettings, type Settings } from "./settings";
 import { addDays, localDate, weekStart } from "./time";
@@ -142,7 +142,7 @@ export async function trends(settings: Settings, heatmapWeeks = 26): Promise<Tre
   }
 
   const planned = await all<{ date: string; m: number }>(
-    `SELECT date, SUM(duration_min) AS m FROM tasks WHERE date BETWEEN ? AND ? AND kind NOT IN ('exam', 'rest') GROUP BY date`,
+    `SELECT date, SUM(duration_min) AS m FROM tasks WHERE date BETWEEN ? AND ? AND kind NOT IN ${NON_STUDY_SQL} GROUP BY date`,
     [addDays(t, -13), addDays(thisWeek, 6)]
   );
   const plannedBetween = (a: string, b: string) => planned.filter((p) => p.date >= a && p.date <= b).reduce((s, p) => s + Number(p.m), 0);
@@ -159,7 +159,7 @@ export async function trends(settings: Settings, heatmapWeeks = 26): Promise<Tre
 
   const plannedWeeks: Record<string, number> = {};
   for (const r of await all<{ date: string; m: number }>(
-    "SELECT date, SUM(duration_min) AS m FROM tasks WHERE date BETWEEN ? AND ? AND kind NOT IN ('exam', 'rest') GROUP BY date",
+    `SELECT date, SUM(duration_min) AS m FROM tasks WHERE date BETWEEN ? AND ? AND kind NOT IN ${NON_STUDY_SQL} GROUP BY date`,
     [weeks[0].start, addDays(thisWeek, 6)]
   )) {
     const ws = weekStart(r.date);
@@ -250,7 +250,16 @@ export async function regeneratePlan(): Promise<number> {
   const aamcLeft = (
     await all<{ name: string }>("SELECT name FROM aamc_materials WHERE kind = 'full_length' AND done = 0 AND name NOT LIKE '%unscored%' ORDER BY sort, id")
   ).map((r) => r.name);
+  // Everything the rebuild keeps (WORK, hand-placed and done blocks) is "busy": the new plan goes around it.
+  const busy: Record<string, { start: number; end: number; study: boolean }[]> = {};
+  for (const b of await all<{ date: string; start_min: number; duration_min: number; kind: string }>(
+    "SELECT date, start_min, duration_min, kind FROM tasks WHERE date >= ? AND start_min IS NOT NULL AND (auto = 0 OR done = 1)",
+    [t]
+  )) {
+    (busy[b.date] ??= []).push({ start: Number(b.start_min), end: Number(b.start_min) + Number(b.duration_min), study: isStudy(b.kind) });
+  }
   const plan = buildPlan({
+    busy,
     settings,
     today: t,
     confidence: Object.fromEntries(ratings.map((r) => [r.topic_id, Number(r.confidence)])),
@@ -263,7 +272,8 @@ export async function regeneratePlan(): Promise<number> {
   await db.batch(
     [
       { sql: "DELETE FROM tasks WHERE auto = 1 AND done = 0", args: [] },
-      { sql: "UPDATE tasks SET date = ? WHERE auto = 0 AND done = 0 AND date < ?", args: [t, t] },
+      // Missed hand-added study blocks move to today (work, rest and exam blocks stay where they were).
+      { sql: `UPDATE tasks SET date = ? WHERE auto = 0 AND done = 0 AND date < ? AND kind NOT IN ${NON_STUDY_SQL}`, args: [t, t] },
       ...plan.map((p) => ({
         sql: `INSERT INTO tasks (date, start_min, duration_min, title, kind, section, topic_id, notes, auto) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
         args: [p.date, p.start_min, p.duration_min, p.title, p.kind, p.section, p.topic_id, p.notes],
@@ -275,6 +285,6 @@ export async function regeneratePlan(): Promise<number> {
 }
 
 export async function missedCount(settings: Settings): Promise<number> {
-  const r = await one<{ n: number }>("SELECT COUNT(*) AS n FROM tasks WHERE done = 0 AND date < ? AND kind NOT IN ('exam', 'rest')", [today(settings)]);
+  const r = await one<{ n: number }>(`SELECT COUNT(*) AS n FROM tasks WHERE done = 0 AND date < ? AND kind NOT IN ${NON_STUDY_SQL}`, [today(settings)]);
   return Number(r?.n ?? 0);
 }

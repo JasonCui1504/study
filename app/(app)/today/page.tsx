@@ -9,7 +9,7 @@ import TaskList from "../../components/TaskList";
 import { burnoutWarning, checkinsBetween } from "../../../lib/checkin";
 import { gate } from "../../../lib/gate";
 import { getOpenSession } from "../../../lib/open-session";
-import { KIND_LABELS, type TaskKind } from "../../../lib/planner";
+import { isStudy, KIND_LABELS, type TaskKind } from "../../../lib/planner";
 import { cardCounts, tasksBetween, today } from "../../../lib/queries";
 import { dueMistakeCount } from "../../../lib/requiz";
 import { sectionShort } from "../../../lib/sections";
@@ -58,7 +58,7 @@ export default async function TodayPage() {
   }
   if (f.requiz && f.mistakes)
     steps.push({ key: "requiz", label: "Mistake re-quiz", detail: quizDue ? `${quizDue} old mistakes due` : "Nothing due", done: quizDue === 0, href: "/mistakes/quiz", action: "Re-quiz" });
-  const work = tasks.filter((x) => x.kind !== "cards" && x.kind !== "rest" && x.kind !== "exam");
+  const work = tasks.filter((x) => x.kind !== "cards" && isStudy(x.kind));
   for (const x of work)
     steps.push({
       key: `task:${x.id}`,

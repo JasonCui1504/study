@@ -4,6 +4,7 @@ import { all } from "../../../lib/db";
 import { sectionColor, sectionShort } from "../../../lib/sections";
 import { panelCls } from "../../ui";
 import FlashcardTabs from "../../components/FlashcardTabs";
+import ImportAnki from "./ImportAnki";
 import NewDeck from "./NewDeck";
 import { gate } from "../../../lib/gate";
 
@@ -12,8 +13,9 @@ export const dynamic = "force-dynamic";
 
 type DeckRow = { id: number; name: string; section: string; description: string; total: number; fresh: number; due: number; suspended: number };
 
-export default async function DecksPage() {
+export default async function DecksPage({ searchParams }: { searchParams: Promise<{ anki?: string }> }) {
   await gate("flashcards");
+  const { anki } = await searchParams;
   const now = new Date().toISOString();
   const decks = await all<DeckRow>(
     `SELECT d.*,
@@ -33,6 +35,7 @@ export default async function DecksPage() {
           <Link href="/review" className="rounded border border-accent bg-accent-dim px-3 py-1.5 text-sm text-prose hover:bg-accent">
             Review all due
           </Link>
+          {decks.length > 0 && <ImportAnki decks={decks.map((d) => ({ id: d.id, name: d.name }))} startOpen={anki === "1"} />}
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {decks.map((d) => (
@@ -52,6 +55,7 @@ export default async function DecksPage() {
           ))}
           <NewDeck />
         </div>
+        {decks.length === 0 && <ImportAnki decks={[]} startOpen />}
       </div>
     </div>
   );
