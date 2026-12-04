@@ -11,7 +11,7 @@ import TaskList from "../../components/TaskList";
 import { api, errMsg, ghostCls, inputCls, quietBtnCls } from "../../ui";
 import TaskForm from "./TaskForm";
 import BalancePanel from "./BalancePanel";
-import BlockPalette from "./BlockPalette";
+import BlockPalette, { paletteDrag } from "./BlockPalette";
 import { analyzeWeek } from "../../../lib/balance";
 import { blockBackground, blockColor, BUILTIN_BLOCKS, type BlockTemplate } from "../../../lib/blocks";
 
@@ -76,6 +76,7 @@ export default function ScheduleClient({
   const [editing, setEditing] = useState<(Partial<Task> & { date: string }) | null>(null);
   const [selected, setSelected] = useState<string | null>(today);
   const [error, setError] = useState("");
+  const [deleted, setDeleted] = useState<Task | null>(null);
   const [armed, setArmed] = useState<string | null>(null);
   const [repeatWeeks, setRepeatWeeks] = useState("");
   const blocks = useMemo(() => [...BUILTIN_BLOCKS, ...customBlocks], [customBlocks]);
@@ -104,6 +105,49 @@ export default function ScheduleClient({
       setTasks(initial);
     }
   }
+
+  /** Dropped on the trash can: gone at once, with a few seconds to undo. */
+  async function remove(t: Task) {
+    setTasks((ts) => ts.filter((x) => x.id !== t.id));
+    setError("");
+    try {
+      await api(`tasks/${t.id}`, "DELETE");
+      setDeleted(t);
+      router.refresh();
+    } catch (err) {
+      setError(errMsg(err));
+      setTasks(initial);
+    }
+  }
+
+  async function undoDelete() {
+    const t = deleted;
+    if (!t) return;
+    setDeleted(null);
+    setTasks((ts) => [...ts, t]);
+    try {
+      const { id } = await api<{ id: number }>("tasks", "POST", {
+        title: t.title,
+        date: t.date,
+        start_min: t.start_min,
+        duration_min: t.duration_min,
+        kind: t.kind,
+        section: t.section,
+        topic_id: t.topic_id,
+        notes: t.notes,
+      });
+      if (t.done && id) await api(`tasks/${id}`, "PATCH", { done: 1 });
+      router.refresh();
+    } catch (err) {
+      setError(errMsg(err));
+    }
+  }
+
+  useEffect(() => {
+    if (!deleted) return;
+    const timer = setTimeout(() => setDeleted(null), 8000);
+    return () => clearTimeout(timer);
+  }, [deleted]);
 
   /** Puts a block on the calendar: at `start`, or at the day's first free time when no time is given. */
   async function place(key: string, date: string, start: number | null) {
@@ -285,6 +329,7 @@ export default function ScheduleClient({
           onSelect={setSelected}
           onOpen={(t) => setEditing(t)}
           onMove={(id, date) => update(id, { date })}
+          onDelete={remove}
           onDropBlock={(key, date) => place(key, date, null)}
           armed={armed}
         />
@@ -299,6 +344,7 @@ export default function ScheduleClient({
           onOpen={(t) => setEditing(t)}
           onNew={(date, start_min) => (armed ? place(armed, date, start_min) : setEditing({ date, start_min, duration_min: 60 }))}
           onChange={update}
+          onDelete={remove}
           onDropBlock={(key, date, start) => place(key, date, start)}
           armed={!!armed}
         />
@@ -318,17 +364,29 @@ export default function ScheduleClient({
       )}
 
       {editing && <TaskForm task={editing} onClose={() => setEditing(null)} />}
+      {deleted && (
+        <div className="animate-fade-up fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 rounded-full border border-line bg-surface px-5 py-3 text-sm text-prose shadow-lg">
+          <span className="max-w-[60vw] truncate">Deleted “{deleted.title}”</span>
+          <button onClick={undoDelete} className="font-medium text-accent hover:text-prose">
+            Undo
+          </button>
+        </div>
+      )}
     </div>
     </div>
   );
 }
 
-function Chip({ t, onOpen, draggable }: { t: Task; onOpen: (t: Task) => void; draggable?: boolean }) {
+function Chip({ t, onOpen, draggable, onDrag }: { t: Task; onOpen: (t: Task) => void; draggable?: boolean; onDrag?: (t: Task | null) => void }) {
   const color = blockColor(t);
   return (
     <button
       draggable={draggable}
-      onDragStart={(e) => e.dataTransfer.setData("text/task", String(t.id))}
+      onDragStart={(e) => {
+        e.dataTransfer.setData("text/task", String(t.id));
+        onDrag?.(t);
+      }}
+      onDragEnd={() => onDrag?.(null)}
       onClick={(e) => {
         e.stopPropagation();
         onOpen(t);
@@ -342,6 +400,40 @@ function Chip({ t, onOpen, draggable }: { t: Task; onOpen: (t: Task) => void; dr
   );
 }
 
+/**
+ * The drop target for deleting: slides up at the bottom of the screen while a
+ * block is being dragged. Week view tests the pointer against `trashRef`
+ * itself; month view's HTML drag-and-drop uses the drop handlers here.
+ */
+function Trash({ hot, trashRef, onDrop, onHot }: { hot: boolean; trashRef?: React.Ref<HTMLDivElement>; onDrop?: (id: number) => void; onHot?: (hot: boolean) => void }) {
+  return (
+    <div
+      ref={trashRef}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes("text/task")) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        onHot?.(true);
+      }}
+      onDragLeave={() => onHot?.(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        onHot?.(false);
+        const id = Number(e.dataTransfer.getData("text/task"));
+        if (id) onDrop?.(id);
+      }}
+      className={`animate-fade-up fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-2xl border-2 border-dashed px-8 py-5 text-sm shadow-xl transition-all duration-150 ${
+        hot ? "scale-110 border-[#d95926] bg-[#4a1d0e] text-prose" : "border-[#d95926]/60 bg-surface text-subtle"
+      }`}
+    >
+      <svg viewBox="0 0 24 24" className={`h-7 w-7 transition-transform ${hot ? "-rotate-12 text-[#ff7a45]" : "text-[#d95926]"}`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6" />
+      </svg>
+      {hot ? "Release to delete" : "Drop here to delete"}
+    </div>
+  );
+}
+
 function MonthView({
   month,
   today,
@@ -351,6 +443,7 @@ function MonthView({
   onSelect,
   onOpen,
   onMove,
+  onDelete,
   onDropBlock,
   armed,
 }: {
@@ -362,6 +455,7 @@ function MonthView({
   onSelect: (d: string) => void;
   onOpen: (t: Task) => void;
   onMove: (id: number, date: string) => void;
+  onDelete: (t: Task) => void;
   onDropBlock: (key: string, date: string) => void;
   armed: string | null;
 }) {
@@ -370,6 +464,8 @@ function MonthView({
   const next = shiftMonth(month, 1) + "-01";
   const weeks = Math.ceil((Date.parse(next) - Date.parse(gridStart)) / 86_400_000 / 7);
   const [over, setOver] = useState<string | null>(null);
+  const [held, setHeld] = useState<Task | null>(null);
+  const [trashHot, setTrashHot] = useState(false);
 
   return (
     <section className="rounded-lg border border-line bg-surface p-2 sm:p-3">
@@ -417,7 +513,7 @@ function MonthView({
               </div>
               <div className="hidden space-y-px sm:block">
                 {list.slice(0, 4).map((t) => (
-                  <Chip key={t.id} t={t} onOpen={onOpen} draggable />
+                  <Chip key={t.id} t={t} onOpen={onOpen} draggable onDrag={setHeld} />
                 ))}
                 {list.length > 4 && <p className="px-1 text-[10px] text-faint">+{list.length - 4} more</p>}
               </div>
@@ -431,12 +527,24 @@ function MonthView({
           );
         })}
       </div>
-      <p className="mt-2 text-[11px] text-faint">Drag a block from the left onto a day to add it · drag a task to another day to move it · tap a day to see its tasks</p>
+      {held && (
+        <Trash
+          hot={trashHot}
+          onHot={setTrashHot}
+          onDrop={() => {
+            onDelete(held);
+            setHeld(null);
+          }}
+        />
+      )}
+      <p className="mt-2 text-[11px] text-faint">
+        Drag a block from the left onto a day to add it · drag a task to another day to move it, or onto the trash to delete it · tap a day to see its tasks
+      </p>
     </section>
   );
 }
 
-type Drag = { id: number; mode: "move" | "resize"; x0: number; y0: number; dx: number; dy: number; moved: boolean; colW: number };
+type Drag = { id: number; mode: "move" | "resize"; x0: number; y0: number; dx: number; dy: number; moved: boolean; colW: number; overTrash?: boolean };
 
 function layout(list: Task[]) {
   // Side-by-side lanes for overlapping blocks.
@@ -463,6 +571,7 @@ function WeekView({
   onOpen,
   onNew,
   onChange,
+  onDelete,
   onDropBlock,
   armed,
 }: {
@@ -474,12 +583,15 @@ function WeekView({
   onOpen: (t: Task) => void;
   onNew: (date: string, start_min: number) => void;
   onChange: (id: number, patch: Partial<Task>) => void;
+  onDelete: (t: Task) => void;
   onDropBlock: (key: string, date: string, start: number) => void;
   armed: boolean;
 }) {
-  const [dropDay, setDropDay] = useState<string | null>(null);
+  // Where a block dragged in from the palette would land (drawn as a preview).
+  const [ghost, setGhost] = useState<{ col: number; start: number; block: BlockTemplate } | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
+  const trashRef = useRef<HTMLDivElement>(null);
   const [nowMin, setNowMin] = useState<number | null>(null);
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
 
@@ -509,6 +621,22 @@ function WeekView({
     };
   }, [dragging]);
 
+  useEffect(() => {
+    const clear = () => setGhost(null);
+    window.addEventListener("palette:dragend", clear);
+    return () => window.removeEventListener("palette:dragend", clear);
+  }, []);
+
+  /** The day column and snapped start time under the pointer, for a block of `duration` minutes. */
+  function slotAt(e: React.DragEvent<HTMLElement>, duration: number) {
+    const r = e.currentTarget.getBoundingClientRect();
+    const col = Math.min(6, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * 7)));
+    // The block starts in the 15-minute slot under the pointer.
+    const raw = FIRST_HOUR * 60 + Math.floor((((e.clientY - r.top) / HOUR_PX) * 60) / SNAP) * SNAP;
+    const start = Math.min(LAST_HOUR * 60 - Math.min(duration, (LAST_HOUR - FIRST_HOUR) * 60), Math.max(FIRST_HOUR * 60, raw));
+    return { col, start };
+  }
+
   const colWidth = (el: HTMLElement) => (el.closest("[data-cols]")?.getBoundingClientRect().width ?? 700) / 7;
   const snap = (px: number) => Math.round((px / HOUR_PX) * 60 / SNAP) * SNAP;
 
@@ -528,8 +656,9 @@ function WeekView({
       onOpen(t);
       return;
     }
-    const p = preview(t);
     setDrag(null);
+    if (drag.mode === "move" && drag.overTrash) return onDelete(t);
+    const p = preview(t);
     if (drag.mode === "resize") onChange(t.id, { duration_min: p.duration });
     else if (p.date !== t.date || p.start !== t.start_min) onChange(t.id, { date: p.date, start_min: p.start });
   }
@@ -585,7 +714,34 @@ function WeekView({
             data-cols
             className="relative grid select-none grid-cols-7"
             style={{ height: hours.length * HOUR_PX }}
-            onPointerMove={(e) => drag && setDrag({ ...drag, dx: e.clientX - drag.x0, dy: e.clientY - drag.y0, moved: drag.moved || Math.abs(e.clientX - drag.x0) + Math.abs(e.clientY - drag.y0) > 4 })}
+            onDragOver={(e) => {
+              if (!e.dataTransfer.types.includes("text/block")) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = "copy";
+              const block = paletteDrag.block;
+              if (!block) return;
+              const { col, start } = slotAt(e, block.duration_min);
+              if (!ghost || ghost.col !== col || ghost.start !== start || ghost.block !== block) setGhost({ col, start, block });
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setGhost(null);
+            }}
+            onDrop={(e) => {
+              const key = e.dataTransfer.getData("text/block");
+              const shown = ghost;
+              setGhost(null);
+              if (!key) return;
+              e.preventDefault();
+              // Land exactly where the preview was showing.
+              const { col, start } = shown ?? slotAt(e, paletteDrag.block?.duration_min ?? 60);
+              onDropBlock(key, days[col], start);
+            }}
+            onPointerMove={(e) => {
+              if (!drag) return;
+              const r = trashRef.current?.getBoundingClientRect();
+              const overTrash = !!r && e.clientX >= r.left - 12 && e.clientX <= r.right + 12 && e.clientY >= r.top - 12 && e.clientY <= r.bottom + 12;
+              setDrag({ ...drag, dx: e.clientX - drag.x0, dy: e.clientY - drag.y0, moved: drag.moved || Math.abs(e.clientX - drag.x0) + Math.abs(e.clientY - drag.y0) > 4, overTrash });
+            }}
           >
             {hours.map((h, i) => (
               <div key={h} className="pointer-events-none absolute inset-x-0 border-t border-line/60" style={{ top: i * HOUR_PX }} />
@@ -593,22 +749,7 @@ function WeekView({
             {days.map((d) => (
               <div
                 key={d}
-                className={`relative border-l border-line ${dropDay === d ? "bg-accent/15" : ""} ${armed ? "cursor-copy hover:bg-accent/10" : ""}`}
-                onDragOver={(e) => {
-                  if (!e.dataTransfer.types.includes("text/block")) return;
-                  e.preventDefault();
-                  e.dataTransfer.dropEffect = "copy";
-                  setDropDay(d);
-                }}
-                onDragLeave={() => setDropDay(null)}
-                onDrop={(e) => {
-                  const key = e.dataTransfer.getData("text/block");
-                  setDropDay(null);
-                  if (!key) return;
-                  e.preventDefault();
-                  const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
-                  onDropBlock(key, d, Math.min(23 * 60, FIRST_HOUR * 60 + Math.round(((y / HOUR_PX) * 60) / SNAP) * SNAP));
-                }}
+                className={`relative border-l border-line ${ghost && days[ghost.col] === d ? "bg-accent/10" : ""} ${armed ? "cursor-copy hover:bg-accent/10" : ""}`}
                 onClick={(e) => {
                   if (e.target !== e.currentTarget) return;
                   const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
@@ -620,6 +761,24 @@ function WeekView({
                 )}
               </div>
             ))}
+            {ghost && (
+              <div
+                className="pointer-events-none absolute z-40 overflow-hidden rounded-[3px] px-1.5 py-0.5 text-[10px] leading-tight text-prose shadow-lg ring-2 ring-accent"
+                style={{
+                  top: ((ghost.start - FIRST_HOUR * 60) / 60) * HOUR_PX,
+                  height: Math.max(16, (ghost.block.duration_min / 60) * HOUR_PX - 2),
+                  left: `calc(${(ghost.col / 7) * 100}% + 1px)`,
+                  width: `calc(${100 / 7}% - 3px)`,
+                  background: blockBackground(ghost.block, "cc"),
+                  borderLeft: `3px solid ${blockColor(ghost.block)}`,
+                }}
+              >
+                <p className="truncate font-medium">{ghost.block.name}</p>
+                <p className="truncate text-subtle">
+                  {clock(ghost.start)}–{clock(ghost.start + ghost.block.duration_min)}
+                </p>
+              </div>
+            )}
             {/* Blocks are laid over the columns so they can be dragged across days. */}
             {days.map((d, di) => {
               const { placed, lanes } = layout(byDate.get(d) ?? []);
@@ -641,7 +800,7 @@ function WeekView({
                     }}
                     onPointerUp={() => finish(t)}
                     className={`absolute z-10 cursor-grab touch-none overflow-hidden rounded-[3px] px-1.5 py-0.5 text-[10px] leading-tight text-prose ${
-                      dragging ? "z-30 cursor-grabbing opacity-90 shadow-lg" : ""
+                      dragging ? `z-30 cursor-grabbing shadow-lg ${drag?.overTrash ? "opacity-40 ring-2 ring-[#d95926]" : "opacity-90"}` : ""
                     } ${t.done ? "opacity-45" : ""}`}
                     style={{
                       top,
@@ -678,8 +837,9 @@ function WeekView({
           </div>
         </div>
       </div>
+      {drag?.mode === "move" && drag.moved && <Trash hot={!!drag.overTrash} trashRef={trashRef} />}
       <p className="border-t border-line px-3 py-2 text-[11px] text-faint">
-        Drag blocks in from the left · drag a block to move it, its bottom edge to resize · click empty space to add one · {all.length} blocks this week
+        Drag blocks in from the left · drag a block to move it (or onto the trash to delete it), its bottom edge to resize · click empty space to add one · {all.length} blocks this week
       </p>
     </section>
   );

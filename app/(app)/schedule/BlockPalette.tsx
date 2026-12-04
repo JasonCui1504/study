@@ -6,6 +6,23 @@ import { hm } from "../../../lib/time";
 import BlockForm from "./BlockForm";
 
 /**
+ * The block being dragged out of the palette. Browsers hide drag data until
+ * the drop, so the week view reads this to draw a correctly sized preview
+ * under the pointer while the block is still in the air.
+ */
+export const paletteDrag: { block: BlockTemplate | null } = { block: null };
+
+// An empty drag image: the week view's own preview stands in for the browser's ghost.
+let blankImage: HTMLImageElement | null = null;
+function blank(): HTMLImageElement {
+  if (!blankImage) {
+    blankImage = new Image();
+    blankImage.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+  }
+  return blankImage;
+}
+
+/**
  * The building blocks: drag one onto the calendar, or tap it and then tap a
  * time (works on phones). Built-in blocks follow common study advice; "+ New
  * block" makes your own.
@@ -51,6 +68,13 @@ export default function BlockPalette({
                           window.getSelection()?.removeAllRanges();
                           e.dataTransfer.setData("text/block", b.key);
                           e.dataTransfer.effectAllowed = "copy";
+                          paletteDrag.block = b;
+                          // Over the week grid the sized preview shows where it lands; keep a small ghost elsewhere.
+                          if (document.querySelector("[data-cols]")) e.dataTransfer.setDragImage(blank(), 0, 0);
+                        }}
+                        onDragEnd={() => {
+                          paletteDrag.block = null;
+                          window.dispatchEvent(new Event("palette:dragend"));
                         }}
                         onClick={() => onArm(armed === b.key ? null : b.key)}
                         title={b.notes}
