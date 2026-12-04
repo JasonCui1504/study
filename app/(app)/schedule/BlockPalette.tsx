@@ -24,7 +24,7 @@ export default function BlockPalette({
   const groups = BLOCK_GROUPS.map((g) => ({ g, list: blocks.filter((b) => b.group === g) })).filter((x) => x.list.length || x.g === "Your blocks");
 
   return (
-    <aside className="rounded-lg border border-line bg-surface p-3 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
+    <aside className="select-none rounded-lg border border-line bg-surface p-3 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
       <div className="mb-2 flex items-center">
         <h2 className="text-sm font-medium text-prose">Blocks</h2>
         <button onClick={() => setEditing({})} className="ml-auto text-xs text-accent hover:text-prose">
@@ -48,6 +48,7 @@ export default function BlockPalette({
                       <div
                         draggable
                         onDragStart={(e) => {
+                          window.getSelection()?.removeAllRanges();
                           e.dataTransfer.setData("text/block", b.key);
                           e.dataTransfer.effectAllowed = "copy";
                         }}

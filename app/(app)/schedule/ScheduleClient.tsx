@@ -496,6 +496,19 @@ function WeekView({
     return () => clearInterval(t);
   }, []);
 
+  // While a block is held, stop the browser from painting a text selection
+  // across the page as the pointer travels outside the calendar.
+  const dragging = drag != null;
+  useEffect(() => {
+    if (!dragging) return;
+    window.getSelection()?.removeAllRanges();
+    const prev = document.body.style.userSelect;
+    document.body.style.userSelect = "none";
+    return () => {
+      document.body.style.userSelect = prev;
+    };
+  }, [dragging]);
+
   const colWidth = (el: HTMLElement) => (el.closest("[data-cols]")?.getBoundingClientRect().width ?? 700) / 7;
   const snap = (px: number) => Math.round((px / HOUR_PX) * 60 / SNAP) * SNAP;
 
@@ -526,7 +539,7 @@ function WeekView({
   const hours = Array.from({ length: LAST_HOUR - FIRST_HOUR }, (_, i) => FIRST_HOUR + i);
 
   return (
-    <section className="overflow-hidden rounded-lg border border-line bg-surface">
+    <section className="select-none overflow-hidden rounded-lg border border-line bg-surface">
       <div className="grid grid-cols-[44px_1fr] border-b border-line">
         <div />
         <div className="grid grid-cols-7">
@@ -622,6 +635,7 @@ function WeekView({
                     key={t.id}
                     onPointerDown={(e) => {
                       if (e.button !== 0) return;
+                      e.preventDefault();
                       e.currentTarget.setPointerCapture(e.pointerId);
                       setDrag({ id: t.id, mode: "move", x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, moved: false, colW: colWidth(e.currentTarget) });
                     }}
@@ -650,6 +664,7 @@ function WeekView({
                       onPointerDown={(e) => {
                         e.stopPropagation();
                         if (e.button !== 0) return;
+                        e.preventDefault();
                         e.currentTarget.parentElement!.setPointerCapture(e.pointerId);
                         setDrag({ id: t.id, mode: "resize", x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, moved: false, colW: colWidth(e.currentTarget) });
                       }}

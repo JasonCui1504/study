@@ -145,7 +145,7 @@ export default function StudySession({ open, compact = false }: { open: OpenSess
   if (compact) {
     if (!open) {
       return (
-        <button onClick={start} disabled={starting} className="whitespace-nowrap rounded-full border border-accent/70 px-3 py-1 text-xs text-subtle transition-colors hover:bg-accent-dim hover:text-prose">
+        <button onClick={start} disabled={starting} className="whitespace-nowrap rounded-full border border-accent/70 px-4 py-1.5 text-sm text-subtle transition-colors hover:bg-accent-dim hover:text-prose">
           ▶ Start studying
         </button>
       );
@@ -154,7 +154,7 @@ export default function StudySession({ open, compact = false }: { open: OpenSess
       <>
         <button
           onClick={() => setEnding(true)}
-          className="flex items-center gap-2 whitespace-nowrap rounded-full border border-accent bg-accent-dim px-3 py-1 text-xs text-prose"
+          className="flex items-center gap-2 whitespace-nowrap rounded-full border border-accent bg-accent-dim px-4 py-1.5 text-sm text-prose"
           title="End this study session"
         >
           <span className="live-dot h-2 w-2 rounded-full bg-[#5fb877]" />

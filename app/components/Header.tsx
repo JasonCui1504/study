@@ -72,17 +72,17 @@ export default function Header({ open, timeZone }: { open: OpenSession | null; t
           {features.capture && (
             <button
               onClick={() => window.dispatchEvent(new Event("palette:open"))}
-              className="flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-xs text-faint transition-colors hover:border-faint hover:text-prose"
+              className="flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-sm text-faint transition-colors hover:border-faint hover:text-prose"
               title="Quick capture: go anywhere or log something (⌘K / Ctrl+K)"
             >
-              +<span className="hidden font-mono text-[10px] md:inline">⌘K</span>
+              +<span className="hidden font-mono text-xs md:inline">⌘K</span>
             </button>
           )}
           {features.timer && <StudySession open={open} compact />}
-          <Link href="/settings" className={`text-sm ${path.startsWith("/settings") ? "text-accent" : "text-faint hover:text-prose"}`} title="Settings">
+          <Link href="/settings" className={`text-lg leading-none ${path.startsWith("/settings") ? "text-accent" : "text-faint hover:text-prose"}`} title="Settings">
             ⚙
           </Link>
-          <button onClick={signOut} className="hidden whitespace-nowrap text-xs text-faint hover:text-prose sm:inline">
+          <button onClick={signOut} className="hidden whitespace-nowrap text-sm text-faint hover:text-prose sm:inline">
             Sign out
           </button>
         </div>
