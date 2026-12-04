@@ -13,7 +13,7 @@ import TaskForm from "./TaskForm";
 import BalancePanel from "./BalancePanel";
 import BlockPalette, { paletteDrag } from "./BlockPalette";
 import { analyzeWeek } from "../../../lib/balance";
-import { blockBackground, blockColor, BUILTIN_BLOCKS, type BlockTemplate } from "../../../lib/blocks";
+import { blockBackground, blockColor, type BlockTemplate } from "../../../lib/blocks";
 
 type View = "month" | "week" | "agenda";
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -42,7 +42,7 @@ export default function ScheduleClient({
   today,
   examDate,
   dayStart,
-  customBlocks,
+  blocks,
   weeklyHours,
   daysOff,
 }: {
@@ -50,7 +50,7 @@ export default function ScheduleClient({
   today: string;
   examDate: string | null;
   dayStart: number;
-  customBlocks: BlockTemplate[];
+  blocks: BlockTemplate[];
   weeklyHours: number;
   daysOff: string[];
 }) {
@@ -79,7 +79,6 @@ export default function ScheduleClient({
   const [deleted, setDeleted] = useState<Task | null>(null);
   const [armed, setArmed] = useState<string | null>(null);
   const [repeatWeeks, setRepeatWeeks] = useState("");
-  const blocks = useMemo(() => [...BUILTIN_BLOCKS, ...customBlocks], [customBlocks]);
   const armedBlock = blocks.find((b) => b.key === armed) ?? null;
 
   useEffect(() => {
@@ -300,18 +299,6 @@ export default function ScheduleClient({
         </div>
       )}
 
-      <BalancePanel
-        balance={balance}
-        weekLabel={`Week of ${niceDate(focusWeek, { month: "short", day: "numeric" })}`}
-        upcoming={upcoming}
-        onFix={(f) => place(f.block, f.date, null)}
-        onPickWeek={(start) => {
-          setCursor(start);
-          setSelected(start);
-          if (view === "agenda") setView("week");
-        }}
-      />
-
       {error && <p className="text-sm text-red-400">{error}</p>}
       {!tasks.length && (
         <p className="rounded-lg border border-line bg-surface p-4 text-sm text-faint">
@@ -362,6 +349,18 @@ export default function ScheduleClient({
           <TaskList tasks={byDate.get(selected) ?? []} sessionOpen={false} empty="Nothing planned. A rest day!" />
         </section>
       )}
+
+      <BalancePanel
+        balance={balance}
+        weekLabel={`Week of ${niceDate(focusWeek, { month: "short", day: "numeric" })}`}
+        upcoming={upcoming}
+        onFix={(f) => place(f.block, f.date, null)}
+        onPickWeek={(start) => {
+          setCursor(start);
+          setSelected(start);
+          if (view === "agenda") setView("week");
+        }}
+      />
 
       {editing && <TaskForm task={editing} onClose={() => setEditing(null)} />}
       {deleted && (

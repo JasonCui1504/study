@@ -14,6 +14,8 @@ export type BlockTemplate = {
   notes: string;
   group: string;
   custom?: number;
+  /** A built-in block you changed (`custom` is the id of your saved version). */
+  edited?: boolean;
 };
 
 const b = (key: string, group: string, name: string, kind: string, section: string, duration_min: number, notes: string): BlockTemplate => ({
