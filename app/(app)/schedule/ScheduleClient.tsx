@@ -595,6 +595,20 @@ function WeekView({
   const [nowMin, setNowMin] = useState<number | null>(null);
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
 
+  // The grid's scrollbar narrows its columns; pad the header rows by the same
+  // width so day labels stay centred over their columns.
+  const [gutter, setGutter] = useState(0);
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const measure = () => setGutter(el.offsetWidth - el.clientWidth);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => ro.disconnect();
+  }, []);
+
   useEffect(() => {
     scroller.current?.scrollTo({ top: Math.max(0, (dayStart / 60 - FIRST_HOUR - 0.5) * HOUR_PX) });
   }, [dayStart]);
@@ -669,7 +683,7 @@ function WeekView({
 
   return (
     <section className="select-none overflow-hidden rounded-lg border border-line bg-surface">
-      <div className="grid grid-cols-[44px_1fr] overflow-hidden border-b border-line [scrollbar-gutter:stable]">
+      <div className="grid grid-cols-[44px_1fr] border-b border-line" style={{ paddingRight: gutter }}>
         <div />
         <div className="grid grid-cols-7">
           {days.map((d) => {
@@ -688,7 +702,7 @@ function WeekView({
         </div>
       </div>
       {untimed.some((u) => u.length) && (
-        <div className="grid grid-cols-[44px_1fr] overflow-hidden border-b border-line [scrollbar-gutter:stable]">
+        <div className="grid grid-cols-[44px_1fr] border-b border-line" style={{ paddingRight: gutter }}>
           <div className="py-1 pr-1 text-right text-[9px] text-faint">all day</div>
           <div className="grid grid-cols-7">
             {untimed.map((list, i) => (
@@ -701,7 +715,7 @@ function WeekView({
           </div>
         </div>
       )}
-      <div ref={scroller} className="relative max-h-[68vh] overflow-y-auto [scrollbar-gutter:stable]">
+      <div ref={scroller} className="relative max-h-[68vh] overflow-y-auto">
         <div className="grid grid-cols-[44px_1fr]">
           <div className="relative" style={{ height: hours.length * HOUR_PX }}>
             {hours.map((h, i) => (
