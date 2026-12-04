@@ -243,6 +243,25 @@ const SCHEMA = [
     notes TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
+  // Phone/browser push: one row per device that turned notifications on (lib/push.ts).
+  `CREATE TABLE IF NOT EXISTS push_subs (
+    endpoint TEXT PRIMARY KEY,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    device TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`,
+  // Notifications already sent, so a reminder goes out once however often the pinger runs.
+  `CREATE TABLE IF NOT EXISTS push_sent (
+    key TEXT PRIMARY KEY,
+    sent_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`,
+  // The server's push signing keys, made on first use (kept out of settings so "Start fresh" can't break devices).
+  `CREATE TABLE IF NOT EXISTS push_keys (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    public_key TEXT NOT NULL,
+    private_key TEXT NOT NULL
+  )`,
 ];
 
 // Columns added after the first release. SQLite has no ADD COLUMN IF NOT EXISTS,

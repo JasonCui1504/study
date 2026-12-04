@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { calendarToken } from "../../../lib/auth";
+import { calendarToken, notifyToken } from "../../../lib/auth";
 import { getSettings } from "../../../lib/settings";
 import SettingsClient from "./SettingsClient";
 
@@ -13,5 +13,14 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "study.jascui.com";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return <SettingsClient settings={settings} off={off ?? ""} cleared={!!cleared} feedUrl={`${proto}://${host}/api/calendar.ics?token=${calendarToken()}`} />;
+  const origin = `${proto}://${host}`;
+  return (
+    <SettingsClient
+      settings={settings}
+      off={off ?? ""}
+      cleared={!!cleared}
+      feedUrl={`${origin}/api/calendar.ics?token=${calendarToken()}`}
+      notifyUrl={`${origin}/api/notify?token=${notifyToken()}`}
+    />
+  );
 }

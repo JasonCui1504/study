@@ -33,6 +33,13 @@ dashboard and ⌘K palette and sends its pages to Settings; no data is deleted).
 - **Topic notes (`/topics`).** Notes on each outline topic (saved as you type), its confidence, cards, mistakes, bank
   questions and accuracy on one page. Topic names in the Outline link there.
 - **Resources hub.** Editable links (UWorld, AAMC, Khan Academy, Jack Westin…) on the dashboard and in ⌘K.
+- **Phone notifications (Settings → Notifications).** Web push to the home-screen app (iPhone needs iOS 16.4+ and the
+  app added via Share → Add to Home Screen) or any browser: a heads-up before each study block (WORK blocks are
+  skipped), a morning summary (hours planned, cards and re-quizzes due, first block) and an evening check-in reminder
+  if it isn't done. Turn it on per device in Settings or the phone view's Decks sheet. The signing keys are made on
+  first use and stored in the database (`lib/push.ts`, `public/sw.js`). Reminders are sent when
+  `/api/notify?token=…` is opened, so point a free pinger (cron-job.org, every 5 minutes) at the link shown in
+  Settings; Vercel Hobby's cron runs only once a day. Each reminder goes out once, however often it's pinged.
 - **Daily check-in.** Sleep, energy, stress, a win and one fix for tomorrow (shown the next morning). A burnout warning
   appears after a few short-sleep / low-energy / high-stress days, and Stats shows 30 days of check-ins next to study
   hours and full-lengths.

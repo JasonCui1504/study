@@ -172,3 +172,16 @@ export function calendarToken(): string {
 export function validCalendarToken(token: string | null): boolean {
   return !!token && !!secret() && /^[0-9a-f]{32}$/.test(token) && safeEqual(calendarToken(), token);
 }
+
+/**
+ * The secret in the link that sends due phone notifications. An outside
+ * pinger (cron-job.org) opens it every few minutes and can't sign in, so the
+ * link itself is the key, like the calendar feed's.
+ */
+export function notifyToken(): string {
+  return sign("notify:run").slice(0, 32);
+}
+
+export function validNotifyToken(token: string | null): boolean {
+  return !!token && !!secret() && /^[0-9a-f]{32}$/.test(token) && safeEqual(notifyToken(), token);
+}

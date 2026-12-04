@@ -5,6 +5,7 @@ import { useState } from "react";
 import { render, renderCloze } from "../../lib/markup";
 import { topic } from "../../lib/outline";
 import { SECTIONS } from "../../lib/sections";
+import { PUSH_HELP, usePush } from "../components/usePush";
 import { GRADES, MODES, useReview, type Grade } from "../components/useReview";
 
 // Flashcard review laid out for a phone held in one hand: the card fills the
@@ -23,6 +24,7 @@ export default function MobileReview({
 }) {
   const r = useReview(initial);
   const [options, setOptions] = useState(false);
+  const push = usePush();
   const { current, shown } = r;
 
   const front = current ? (current.kind === "cloze" ? renderCloze(current.front, current.cloze_index, shown) : render(current.front)) : "";
@@ -182,6 +184,26 @@ export default function MobileReview({
                   {m.label.replace(" (no scheduling)", "").replace(" cards", "")}
                 </button>
               ))}
+            </div>
+            <div className="mt-4 border-t border-line pt-3">
+              <span className="text-[11px] uppercase tracking-widest text-faint">Notifications</span>
+              {push.state === "on" ? (
+                <div className="mt-1 flex items-center gap-3">
+                  <span className="text-sm text-[#5fb877]">● On for this phone</span>
+                  <button onClick={push.disable} disabled={push.busy} className="ml-auto rounded-lg border border-line px-3 py-2 text-sm text-subtle">
+                    Turn off
+                  </button>
+                </div>
+              ) : push.state === "off" ? (
+                <button onClick={push.enable} disabled={push.busy} className="mt-1 h-12 w-full rounded-xl border border-accent bg-accent-dim text-base text-prose active:bg-accent">
+                  {push.busy ? "Turning on…" : "🔔 Turn on notifications"}
+                </button>
+              ) : null}
+              {PUSH_HELP[push.state] && <p className="mt-1 text-xs leading-snug text-faint">{PUSH_HELP[push.state]}</p>}
+              {push.error && <p className="mt-1 text-xs text-red-400">{push.error}</p>}
+              <Link href="/settings#notifications" className="mt-1 inline-block py-1 text-xs text-faint underline">
+                Choose which reminders →
+              </Link>
             </div>
             <button onClick={() => setOptions(false)} className="mt-4 h-12 w-full rounded-xl bg-lift text-base text-prose active:bg-line">
               Done

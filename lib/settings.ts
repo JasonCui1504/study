@@ -26,6 +26,20 @@ export type Settings = {
   light_day: number;
   /** Ids of test-day logistics items already ticked off (lib/taper.ts). */
   logistics_done: string[];
+  /** Phone notifications (lib/push.ts). Times are minutes after midnight. */
+  notify: Notify;
+};
+
+export type Notify = {
+  /** A heads-up before each scheduled study block. */
+  blocks: boolean;
+  /** How many minutes before a block starts. */
+  lead_min: number;
+  morning: boolean;
+  morning_min: number;
+  /** Evening reminder, only if today's check-in isn't done. */
+  checkin: boolean;
+  checkin_min: number;
 };
 
 export type Targets = { minutes: number; cards: number; questions: number; cars: number };
@@ -54,6 +68,7 @@ export const DEFAULT_SETTINGS: Settings = {
   links: DEFAULT_LINKS,
   light_day: 0,
   logistics_done: [],
+  notify: { blocks: true, lead_min: 10, morning: true, morning_min: 7 * 60 + 30, checkin: true, checkin_min: 21 * 60 },
 };
 
 export async function getSettings(): Promise<Settings> {
@@ -68,6 +83,7 @@ export async function getSettings(): Promise<Settings> {
     }
   }
   s.features = cleanFeatures(s.features);
+  s.notify = { ...DEFAULT_SETTINGS.notify, ...(s.notify as Partial<Notify>) };
   return s as Settings;
 }
 
@@ -111,6 +127,19 @@ export async function saveSettings(patch: Record<string, unknown>): Promise<Sett
   }
   if ("light_day" in patch) clean.light_day = Math.round(num(Number(patch.light_day), -1, 6) ?? -1);
   if (Array.isArray(patch.logistics_done)) clean.logistics_done = [...new Set(patch.logistics_done.filter((x): x is string => typeof x === "string"))].slice(0, 100);
+  if (patch.notify && typeof patch.notify === "object") {
+    const n = patch.notify as Record<string, unknown>;
+    const d = DEFAULT_SETTINGS.notify;
+    const time = (v: unknown, def: number) => Math.round(num(Number(v), 0, 24 * 60 - 1) ?? def);
+    clean.notify = {
+      blocks: typeof n.blocks === "boolean" ? n.blocks : d.blocks,
+      lead_min: Math.round(num(Number(n.lead_min), 0, 120) ?? d.lead_min),
+      morning: typeof n.morning === "boolean" ? n.morning : d.morning,
+      morning_min: time(n.morning_min, d.morning_min),
+      checkin: typeof n.checkin === "boolean" ? n.checkin : d.checkin,
+      checkin_min: time(n.checkin_min, d.checkin_min),
+    };
+  }
   for (const [k, v] of Object.entries(clean)) {
     await run("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [k, JSON.stringify(v)]);
   }

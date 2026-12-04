@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FEATURES, featureLabel, type FeatureId } from "../../../lib/features";
+import NotificationsPanel from "./NotificationsPanel";
 import StartFresh from "./StartFresh";
 import type { Settings } from "../../../lib/settings";
 import { niceDate } from "../../../lib/time";
@@ -11,7 +12,19 @@ import { api, btnCls, errMsg, ghostCls, inputCls, labelCls, panelCls, quietBtnCl
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const toTime = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
-export default function SettingsClient({ settings, feedUrl, off, cleared }: { settings: Settings; feedUrl: string; off: string; cleared: boolean }) {
+export default function SettingsClient({
+  settings,
+  feedUrl,
+  notifyUrl,
+  off,
+  cleared,
+}: {
+  settings: Settings;
+  feedUrl: string;
+  notifyUrl: string;
+  off: string;
+  cleared: boolean;
+}) {
   const router = useRouter();
   const [s, setS] = useState(settings);
   const [offDay, setOffDay] = useState("");
@@ -371,6 +384,8 @@ export default function SettingsClient({ settings, feedUrl, off, cleared }: { se
         </a>
       </section>
       )}
+
+      <NotificationsPanel initial={settings.notify} notifyUrl={notifyUrl} checkinOn={s.features.checkin} />
 
       <p className="text-xs text-faint">Time zone: {s.time_zone} (follows this browser)</p>
 
