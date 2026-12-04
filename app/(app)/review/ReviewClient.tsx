@@ -114,16 +114,20 @@ export default function ReviewClient({
               {t ? ` · ${t.id} ${t.name}` : ""}
               {current.state === 0 ? " · new" : ""}
             </span>
-            <span className="ml-auto flex gap-3">
-              <button onClick={() => toggle("flagged")} className={current.flagged ? "text-[#c98500]" : "hover:text-prose"} title="Flag for editing">
-                {current.flagged ? "⚑ flagged" : "⚐ flag"}
+            <span className="ml-auto flex shrink-0 gap-2">
+              <button
+                onClick={() => toggle("flagged")}
+                className={`rounded-md border px-3 py-1.5 text-sm transition-colors ${current.flagged ? "border-[#c98500] text-[#c98500]" : "border-line hover:border-faint hover:text-prose"}`}
+                title="Flag for editing"
+              >
+                {current.flagged ? "⚑ Flagged" : "⚐ Flag"}
               </button>
-              <button onClick={() => toggle("suspended")} className="hover:text-prose" title="Stop showing this card">
-                suspend
+              <button onClick={() => toggle("suspended")} className="rounded-md border px-3 py-1.5 text-sm transition-colors border-line hover:border-faint hover:text-prose" title="Stop showing this card">
+                ⊘ Suspend
               </button>
               {canUndo && (
-                <button onClick={undo} className="hover:text-prose" title="Undo (Z)">
-                  ↶ undo
+                <button onClick={undo} className="rounded-md border px-3 py-1.5 text-sm transition-colors border-line hover:border-faint hover:text-prose" title="Undo (Z)">
+                  ↶ Undo
                 </button>
               )}
             </span>
@@ -137,21 +141,30 @@ export default function ReviewClient({
               </div>
             )}
           </div>
-          <div className="mt-4">
-            {!shown ? (
+          <div className="mt-4 space-y-2">
+            {!shown && (
               <button onClick={() => setShown(true)} className="w-full rounded-lg border border-accent bg-accent-dim py-3 text-sm text-prose hover:bg-accent">
                 Show answer <span className="text-faint">(space)</span>
               </button>
-            ) : (
-              <div className="grid grid-cols-4 gap-2">
-                {GRADES.map((g) => (
-                  <button key={g.r} disabled={busy} onClick={() => grade(g.r)} className={`rounded-lg border bg-surface py-2.5 text-sm text-prose transition-colors ${g.cls}`}>
-                    {g.label}
-                    <span className="block text-[11px] text-faint">{mode === "cram" ? g.r : `${current.previews[g.r]} · ${g.r}`}</span>
-                  </button>
-                ))}
-              </div>
             )}
+            {/* The grade buttons stay on screen; they unlock once the answer is shown. */}
+            <div className={`grid grid-cols-4 gap-2 transition-opacity ${shown ? "" : "opacity-40"}`}>
+              {GRADES.map((g) => (
+                <button
+                  key={g.r}
+                  disabled={busy || !shown}
+                  onClick={() => grade(g.r)}
+                  title={shown ? `${g.label} (${g.r})` : "Show the answer first"}
+                  className={`rounded-lg border bg-surface py-4 text-base font-medium text-prose transition-colors disabled:cursor-not-allowed ${shown ? g.cls : "border-line"}`}
+                >
+                  {g.label}
+                  <span className="block text-xs font-normal text-faint">
+                    {!shown ? g.r : mode === "cram" ? g.r : `${current.previews[g.r]} · ${g.r}`}
+                  </span>
+                </button>
+              ))}
+            </div>
+            {!shown && <p className="text-center text-xs text-faint">Think of the answer, show it, then grade how well you knew it.</p>}
           </div>
           <p className={`${labelCls} mt-4 text-center normal-case tracking-normal`}>Space to flip · 1–4 to grade · Z to undo</p>
         </>
