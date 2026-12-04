@@ -127,6 +127,17 @@ export default async function TodayPage() {
               ))}
               {!steps.length && <li className="py-3 text-sm text-faint">Nothing to show: turn on Flashcards, Schedule or Daily targets in Settings.</li>}
             </ol>
+            <p className="mt-2 border-t border-line pt-2 text-[11px] leading-relaxed text-faint">
+              Built from: new cards per day and daily CARS / question targets in{" "}
+              <Link href="/settings#targets" className="underline hover:text-prose">
+                Settings
+              </Link>
+              , plus any study blocks on today in your{" "}
+              <Link href="/schedule" className="underline hover:text-prose">
+                Schedule
+              </Link>
+              .
+            </p>
           </section>
           {f.schedule && work.length > 0 && (
             <section className={panelCls}>

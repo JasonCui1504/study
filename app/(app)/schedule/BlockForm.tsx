@@ -5,17 +5,19 @@ import { useState } from "react";
 import type { BlockTemplate } from "../../../lib/blocks";
 import { KIND_LABELS, TASK_KINDS } from "../../../lib/planner";
 import Modal from "../../components/Modal";
+import DurationInput from "../../components/DurationInput";
 import SectionSelect from "../../components/SectionSelect";
 import { api, btnCls, errMsg, inputCls, labelCls, quietBtnCls } from "../../ui";
 
-/** Create or edit one of your own schedule blocks. */
+/** Create or edit a schedule block: one of your own, or a built-in one (saved as your version of it). */
 export default function BlockForm({ block, onClose }: { block: Partial<BlockTemplate> | null; onClose: () => void }) {
   const router = useRouter();
+  const builtin = block?.key?.startsWith("b:") ? block.key : null;
   const [f, setF] = useState({
     name: block?.name ?? "",
     kind: block?.kind ?? "custom",
     section: block?.section ?? "",
-    duration_min: String(block?.duration_min ?? 60),
+    duration_min: block?.duration_min ?? 60,
     notes: block?.notes ?? "",
   });
   const [busy, setBusy] = useState(false);
@@ -26,9 +28,8 @@ export default function BlockForm({ block, onClose }: { block: Partial<BlockTemp
     setBusy(true);
     setError("");
     try {
-      const payload = { ...f, duration_min: Number(f.duration_min) };
-      if (block?.custom) await api(`blocks/${block.custom}`, "PATCH", payload);
-      else await api("blocks", "POST", payload);
+      if (block?.custom) await api(`blocks/${block.custom}`, "PATCH", f);
+      else await api("blocks", "POST", { ...f, builtin });
       onClose();
       router.refresh();
     } catch (err) {
@@ -38,7 +39,7 @@ export default function BlockForm({ block, onClose }: { block: Partial<BlockTemp
   }
 
   return (
-    <Modal title={block?.custom ? "Edit block" : "New block"} onClose={onClose}>
+    <Modal title={block?.custom || builtin ? "Edit block" : "New block"} onClose={onClose}>
       <form onSubmit={save} className="space-y-3">
         <label className="block">
           <span className={labelCls}>Name</span>
@@ -60,10 +61,10 @@ export default function BlockForm({ block, onClose }: { block: Partial<BlockTemp
             <SectionSelect value={f.section} onChange={(v) => setF({ ...f, section: v })} emptyLabel="None / mixed" className="mt-1 w-full" />
           </label>
         </div>
-        <label className="block">
-          <span className={labelCls}>Default length (minutes)</span>
-          <input type="number" min={5} max={720} step={5} value={f.duration_min} onChange={(e) => setF({ ...f, duration_min: e.target.value })} className={`${inputCls} mt-1 w-32`} />
-        </label>
+        <div>
+          <span className={labelCls}>Default length</span>
+          <DurationInput minutes={f.duration_min} onChange={(v) => setF((x) => ({ ...x, duration_min: v }))} className="mt-1" />
+        </div>
         <label className="block">
           <span className={labelCls}>Notes (shown on the block)</span>
           <textarea value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} rows={2} className={`${inputCls} mt-1 w-full`} />
@@ -83,14 +84,15 @@ export default function BlockForm({ block, onClose }: { block: Partial<BlockTemp
             <button
               type="button"
               onClick={async () => {
-                if (!confirm(`Delete the “${block.name}” block? Blocks already on the calendar stay.`)) return;
+                const q = builtin ? `Put “${block.name}” back to its original settings?` : `Delete the “${block.name}” block? Blocks already on the calendar stay.`;
+                if (!confirm(q)) return;
                 await api(`blocks/${block.custom}`, "DELETE");
                 onClose();
                 router.refresh();
               }}
               className="ml-auto text-xs text-faint hover:text-red-400"
             >
-              Delete
+              {builtin ? "Reset to default" : "Delete"}
             </button>
           )}
         </div>

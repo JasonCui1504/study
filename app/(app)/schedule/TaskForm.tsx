@@ -8,6 +8,7 @@ import Modal from "../../components/Modal";
 import SectionSelect from "../../components/SectionSelect";
 import TopicSelect from "../../components/TopicSelect";
 import { api, btnCls, errMsg, inputCls, labelCls, quietBtnCls } from "../../ui";
+import DurationInput from "../../components/DurationInput";
 
 const toTime = (m: number | null) => (m == null ? "" : `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
 const fromTime = (s: string) => {
@@ -22,7 +23,7 @@ export default function TaskForm({ task, onClose }: { task: Partial<Task> & { da
     title: task.title ?? "",
     date: task.date,
     time: toTime(task.start_min ?? null),
-    duration: String(task.duration_min ?? 60),
+    duration: task.duration_min ?? 60,
     kind: task.kind ?? "custom",
     section: task.section ?? "",
     topic_id: task.topic_id ?? "",
@@ -40,7 +41,7 @@ export default function TaskForm({ task, onClose }: { task: Partial<Task> & { da
       title: f.title,
       date: f.date,
       start_min: f.time ? fromTime(f.time) : null,
-      duration_min: Number(f.duration),
+      duration_min: f.duration,
       kind: f.kind,
       section: f.section,
       topic_id: f.topic_id || null,
@@ -62,7 +63,7 @@ export default function TaskForm({ task, onClose }: { task: Partial<Task> & { da
     <Modal title={task.id ? "Edit task" : "New task"} onClose={onClose}>
       <form onSubmit={save} className="space-y-3">
         <input autoFocus value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="What are you studying?" className={`${inputCls} w-full`} />
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
           <label>
             <span className={labelCls}>Date</span>
             <input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} className={`${inputCls} mt-1 w-full`} />
@@ -71,10 +72,10 @@ export default function TaskForm({ task, onClose }: { task: Partial<Task> & { da
             <span className={labelCls}>Start</span>
             <input type="time" step={900} value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} className={`${inputCls} mt-1 w-full`} />
           </label>
-          <label>
-            <span className={labelCls}>Minutes</span>
-            <input type="number" min={5} max={720} step={5} value={f.duration} onChange={(e) => setF({ ...f, duration: e.target.value })} className={`${inputCls} mt-1 w-full`} />
-          </label>
+          <div>
+            <span className={labelCls}>Length</span>
+            <DurationInput minutes={f.duration} onChange={(v) => setF((x) => ({ ...x, duration: v }))} className="mt-1" />
+          </div>
         </div>
         <div className="grid grid-cols-2 gap-2">
           <label>
