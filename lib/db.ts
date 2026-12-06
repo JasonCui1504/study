@@ -233,7 +233,7 @@ const SCHEMA = [
     fix TEXT NOT NULL DEFAULT '',
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
-  // Schedule blocks you made yourself (the built-in ones are in lib/blocks.ts).
+  // Schedule blocks you made yourself, and your edits to the built-in ones (lib/blocks.ts).
   `CREATE TABLE IF NOT EXISTS block_templates (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
@@ -275,6 +275,9 @@ const MIGRATIONS = [
   // Anki import: the source note's id ("guid" or "guid:template"), so importing the same deck again skips what's already here.
   "ALTER TABLE cards ADD COLUMN ext_id TEXT",
   "CREATE INDEX IF NOT EXISTS cards_ext ON cards (ext_id)",
+  // Your edits to a built-in schedule block: the built-in's key ("b:…"), one row per edited block.
+  "ALTER TABLE block_templates ADD COLUMN builtin TEXT",
+  "CREATE UNIQUE INDEX IF NOT EXISTS block_templates_builtin ON block_templates (builtin)",
 ];
 
 async function migrate(client: Client) {

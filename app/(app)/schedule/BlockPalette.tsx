@@ -24,7 +24,7 @@ function blank(): HTMLImageElement {
 
 /**
  * The building blocks: drag one onto the calendar, or tap it and then tap a
- * time (works on phones). Built-in blocks follow common study advice; "+ New
+ * time (works on phones). Built-in blocks follow common study advice and can be edited; "+ New
  * block" makes your own.
  */
 export default function BlockPalette({
@@ -85,18 +85,17 @@ export default function BlockPalette({
                       >
                         <span className="min-w-0 flex-1 truncate">{b.name}</span>
                         <span className="shrink-0 tabular-nums text-[10px] text-faint">{hm(b.duration_min)}</span>
-                        {b.custom && (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setEditing(b);
-                            }}
-                            className="shrink-0 text-faint opacity-60 hover:text-prose group-hover:opacity-100"
-                            aria-label={`Edit ${b.name}`}
-                          >
-                            ✎
-                          </button>
-                        )}
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditing(b);
+                          }}
+                          className="shrink-0 text-faint opacity-40 hover:text-prose group-hover:opacity-100"
+                          aria-label={`Edit ${b.name}`}
+                          title={b.edited ? "Edit (changed from the default)" : "Edit"}
+                        >
+                          ✎
+                        </button>
                       </div>
                     </li>
                   ))}
