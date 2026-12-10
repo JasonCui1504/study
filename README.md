@@ -105,6 +105,11 @@ dashboard and ⌘K palette and sends its pages to Settings; no data is deleted).
   Any entry can become a flashcard in one click.
 - **Stats.** Year heatmap, weekly hours by section, review counts and retention, and an editable session log with
   manual time entry.
+- **Study report (`/print/report`, "Make a report" on Stats or ⌘K).** A summary of any date range (last 7/14/30 days,
+  this or last week, all time, or picked dates): study time and days studied, plan followed, card reviews and recall,
+  questions and CARS accuracy, a per-section table, exams and the current projection, mistakes by reason, the weakest
+  topics and check-ins, each compared with the same number of days before. White and letter-sized for "Save as PDF",
+  or "Copy as text" to paste into a message (`lib/report.ts`).
 
 ## Local development
 

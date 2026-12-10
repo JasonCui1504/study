@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { all, one } from "../../../lib/db";
 import { retention30, today, trends, type StudySession } from "../../../lib/queries";
 import { SECTIONS, GENERAL_COLOR } from "../../../lib/sections";
@@ -56,7 +57,12 @@ export default async function StatsPage() {
     : {};
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-medium text-prose">Stats</h1>
+      <div className="flex items-baseline gap-4">
+        <h1 className="text-xl font-medium text-prose">Stats</h1>
+        <Link href="/print/report" className="ml-auto text-sm text-subtle transition-colors hover:text-prose" title="A summary of any date range to save as PDF or copy as text">
+          Make a report →
+        </Link>
+      </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <div className={panelCls}>

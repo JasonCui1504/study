@@ -36,6 +36,8 @@ export default async function PrintReference({ searchParams }: { searchParams: P
       <style>{`
         @page { size: letter; margin: 0.45in; }
         @media print {
+          /* The app's dark color-scheme would paint the PDF's page margins dark. */
+          html { color-scheme: light; }
           html, body { background: #fff !important; }
           .ref-print .katex { font-size: 1.02em; }
         }

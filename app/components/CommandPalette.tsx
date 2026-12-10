@@ -116,6 +116,7 @@ function Palette({
       [f.notes, "Topic notes", "/topics"],
       [f.reference, "Reference sheets", "/reference", "equations formulas"],
       [f.stats, "Stats", "/stats"],
+      [f.stats, "Study report", "/print/report", "report summary pdf weekly progress export"],
       [true, "Settings", "/settings", "features targets"],
     ];
     for (const [on, label, href, kw] of pages) add(on, { id: `p:${href}`, group: "Go to", label, keywords: kw, run: go(href) });
