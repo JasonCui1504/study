@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { startSession } from "../../components/StudySession";
 import { useFeatures } from "../../components/AppConfig";
+import TaskNotes from "../../components/TaskNotes";
 import { btnCls, errMsg, labelCls } from "../../ui";
 
 export type Step = {
@@ -70,7 +71,7 @@ export default function NextUp({ step, sessionOpen, planned }: { step: Step | nu
         <div className="mr-auto min-w-0">
           <p className="text-2xl font-medium text-prose">{step.label}</p>
           <p className="text-sm text-subtle">{step.detail}</p>
-          {step.notes && <p className="mt-1 whitespace-pre-line text-sm text-faint">{step.notes}</p>}
+          {step.notes && step.task && <TaskNotes key={step.notes} id={step.task.id} notes={step.notes} done={false} large />}
         </div>
         {label &&
           (step.task ? (

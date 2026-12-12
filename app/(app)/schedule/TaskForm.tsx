@@ -99,7 +99,14 @@ export default function TaskForm({ task, onClose }: { task: Partial<Task> & { da
         </label>
         <label className="block">
           <span className={labelCls}>Notes</span>
-          <textarea value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} rows={3} className={`${inputCls} mt-1 w-full`} />
+          <textarea
+            value={f.notes}
+            onChange={(e) => setF({ ...f, notes: e.target.value })}
+            rows={4}
+            placeholder={"Kaplan Biochem ch. 2\n- Read pp. 41–58\n- Redo the practice problems"}
+            className={`${inputCls} mt-1 w-full`}
+          />
+          <span className="mt-1 block text-[11px] text-faint">Start a line with “- ” to make it a tick box on Today. Add as many as you like.</span>
         </label>
         <label className="flex items-center gap-2 text-sm text-subtle">
           <input type="checkbox" checked={f.done} onChange={(e) => setF({ ...f, done: e.target.checked })} className="accent-[#4a7c59]" />

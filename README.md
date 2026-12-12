@@ -15,7 +15,9 @@ dashboard and ⌘K palette and sends its pages to Settings; no data is deleted).
 
 - **Today (`/today`).** Today's blocks from the Schedule, in time order, with their topics and notes; tick them off or
   start one. "Next up" is the first unfinished study block, with one button to start it (and its timer). Nothing is
-  generated here: what you write on the Schedule is what shows.
+  generated here: what you write on the Schedule is what shows. Lines in a block's notes that start with "- " become
+  tick boxes (as many as you like); ticking the last one marks the block done. The ticks are saved in the notes as
+  "- [x] …" (`lib/checklist.ts`).
 - **Daily targets & scorecard.** Daily goals for study hours, cards reviewed, questions and CARS passages (Settings →
   Sprint), progress bars on the dashboard and Today, and a 14-day grid of the days you hit them.
 - **Focus timer.** Focus/break cycles (25/5, 50/10, 90/15 or your own) inside the study timer, with a chime and a

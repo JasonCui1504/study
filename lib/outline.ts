@@ -242,3 +242,9 @@ const BY_ID = new Map(TOPICS.map((t) => [t.id, t]));
 export function topic(id: string | null | undefined) {
   return id ? BY_ID.get(id) ?? null : null;
 }
+
+/** " · <topic name>" for a schedule block, unless its title already says it. */
+export function topicSuffix(t: { title: string; topic_id: string | null }): string {
+  const name = topic(t.topic_id)?.name;
+  return name && !name.toLowerCase().startsWith(t.title.trim().toLowerCase()) ? ` · ${name}` : "";
+}
