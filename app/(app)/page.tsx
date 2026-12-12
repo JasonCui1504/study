@@ -1,8 +1,8 @@
 import Link from "next/link";
 import Heatmap from "../components/Heatmap";
-import RebuildPlan from "../components/RebuildPlan";
+import MoveMissed from "../components/MoveMissed";
+import PlanPreview from "../components/PlanPreview";
 import StudySession from "../components/StudySession";
-import TaskList from "../components/TaskList";
 import WeeklyHours from "../components/WeeklyHours";
 import { all, one } from "../../lib/db";
 import { getOpenSession } from "../../lib/open-session";
@@ -139,39 +139,20 @@ export default async function Dashboard() {
           <section className={panelCls}>
             <div className="mb-2 flex items-center">
               <h2 className="text-base font-medium text-prose">Today&apos;s plan</h2>
-              <span className="ml-2 text-xs text-faint">
-                {todays.length ? `${doneToday}/${todays.length} done` : ""}
-              </span>
-              <Link href="/schedule" className="ml-auto text-xs text-faint hover:text-prose">
-                Full schedule →
+              <span className="ml-2 text-xs text-faint">{todays.length ? `${doneToday}/${todays.length} done` : ""}</span>
+              <Link href={f.today ? "/today" : "/schedule"} className="ml-auto text-xs text-faint hover:text-prose">
+                {f.today ? "Open Today →" : "Schedule →"}
               </Link>
             </div>
             {missed > 0 && (
               <div className="mb-3 flex flex-wrap items-center gap-3 rounded border border-[#c98500]/40 bg-[#c98500]/10 px-3 py-2 text-sm text-subtle">
                 <span>
-                  {missed} unfinished {missed === 1 ? "task" : "tasks"} from earlier days.
+                  {missed} unfinished {missed === 1 ? "block" : "blocks"} from earlier days.
                 </span>
-                <RebuildPlan label="Reschedule them" quiet />
+                <MoveMissed />
               </div>
             )}
-            <TaskList
-              tasks={todays}
-              sessionOpen={!!open || !f.timer}
-              empty={
-                settings.exam_date ? (
-                  <span>
-                    Nothing planned today. <RebuildPlan label="Build my study plan" quiet />
-                  </span>
-                ) : (
-                  <span>
-                    <Link href="/settings" className="underline">
-                      Set your exam date and hours
-                    </Link>{" "}
-                    to get a plan.
-                  </span>
-                )
-              }
-            />
+            <PlanPreview tasks={todays} href={f.today ? "/today" : "/schedule"} />
           </section>
           )}
           {f.flashcards && (

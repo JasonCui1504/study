@@ -288,3 +288,17 @@ export async function missedCount(settings: Settings): Promise<number> {
   const r = await one<{ n: number }>(`SELECT COUNT(*) AS n FROM tasks WHERE done = 0 AND date < ? AND kind NOT IN ${NON_STUDY_SQL}`, [today(settings)]);
   return Number(r?.n ?? 0);
 }
+
+/**
+ * Moves unfinished study blocks from earlier days onto today, without re-running the planner.
+ * They lose their old start time (so they don't clash with today's blocks) and list as "any time".
+ */
+export async function moveMissedToToday(settings: Settings): Promise<number> {
+  const t = today(settings);
+  const db = await getDb();
+  const r = await db.execute({
+    sql: `UPDATE tasks SET date = ?, start_min = NULL, auto = 0 WHERE done = 0 AND date < ? AND kind NOT IN ${NON_STUDY_SQL}`,
+    args: [t, t],
+  });
+  return r.rowsAffected;
+}
