@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { topic } from "../../lib/outline";
 import { isStudy, KIND_LABELS, type TaskKind } from "../../lib/planner";
 import { sectionColor, sectionShort } from "../../lib/sections";
 import { clock, hm } from "../../lib/time";
@@ -10,8 +11,17 @@ import type { Task } from "../../lib/queries";
 import { api, errMsg } from "../ui";
 import { startSession } from "./StudySession";
 
-/** A day's tasks with a done checkbox and a button to start a study session on one. */
-export default function TaskList({ tasks, sessionOpen, empty }: { tasks: Task[]; sessionOpen: boolean; empty?: React.ReactNode }) {
+/** " · <topic name>", unless the title already says it. */
+export function topicSuffix(t: Pick<Task, "title" | "topic_id">): string {
+  const name = topic(t.topic_id)?.name;
+  return name && !name.toLowerCase().startsWith(t.title.trim().toLowerCase()) ? ` · ${name}` : "";
+}
+
+/**
+ * A day's tasks with a done checkbox and a button to start a study session on one.
+ * With `details`, each also shows its topic and the notes written on the Schedule.
+ */
+export default function TaskList({ tasks, sessionOpen, empty, details }: { tasks: Task[]; sessionOpen: boolean; empty?: React.ReactNode; details?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState<number | null>(null);
   const [error, setError] = useState("");
@@ -49,7 +59,9 @@ export default function TaskList({ tasks, sessionOpen, empty }: { tasks: Task[];
             <p className="text-xs text-faint">
               {t.start_min != null ? `${clock(t.start_min)} · ` : ""}
               {hm(t.duration_min)} · {sectionShort(t.section)} · {KIND_LABELS[t.kind as TaskKind] ?? "Other"}
+              {details ? topicSuffix(t) : ""}
             </p>
+            {details && t.notes && <p className="mt-0.5 whitespace-pre-line text-xs text-subtle">{t.notes}</p>}
           </div>
           {!t.done && !sessionOpen && isStudy(t.kind) && (
             <button

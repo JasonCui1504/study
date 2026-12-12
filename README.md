@@ -13,8 +13,9 @@ dashboard and ⌘K palette and sends its pages to Settings; no data is deleted).
 
 ### Sprint tools
 
-- **Today (`/today`).** The day in order: flashcards, mistake re-quiz, the plan's blocks, CARS and question targets,
-  then the evening check-in. "Next up" is the first unfinished step, with one button to start it (and its timer).
+- **Today (`/today`).** Today's blocks from the Schedule, in time order, with their topics and notes; tick them off or
+  start one. "Next up" is the first unfinished study block, with one button to start it (and its timer). Nothing is
+  generated here: what you write on the Schedule is what shows.
 - **Daily targets & scorecard.** Daily goals for study hours, cards reviewed, questions and CARS passages (Settings →
   Sprint), progress bars on the dashboard and Today, and a 14-day grid of the days you hit them.
 - **Focus timer.** Focus/break cycles (25/5, 50/10, 90/15 or your own) inside the study timer, with a chime and a
@@ -94,7 +95,7 @@ dashboard and ⌘K palette and sends its pages to Settings; no data is deleted).
 - **Books.** The 7 Princeton Review MCAT books, plus any you add, each broken into chapters and sections. Paste a
   table of contents (`Chapter 3: Enzymes`, `3.2 Kinetics`, indented lines) or add them one at a time. Mark each
   chapter or section *Haven't started*, *Still learning* or *Mastered*; mastered ones are crossed off. Sections roll
-  up into their chapter, so mastering every section masters the chapter. Progress shows on the dashboard.
+  up into their chapter, so mastering every section masters the chapter.
 - **Outline.** The AAMC content outline (144 science topics plus CARS skills) with 1–5 confidence ratings and
   "content reviewed" ticks. These drive the planner.
 - **Exams.** Full-length and section-bank scores (118–132 per section, 472–528 total) with trend charts, and how many

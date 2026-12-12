@@ -4,8 +4,6 @@ import RebuildPlan from "../components/RebuildPlan";
 import StudySession from "../components/StudySession";
 import TaskList from "../components/TaskList";
 import WeeklyHours from "../components/WeeklyHours";
-import BookBar from "../components/BookBar";
-import { bookProgress } from "../../lib/books";
 import { all, one } from "../../lib/db";
 import { getOpenSession } from "../../lib/open-session";
 import { TOPICS } from "../../lib/outline";
@@ -50,7 +48,7 @@ export default async function Dashboard() {
     f.projection ? projection(t, settings.exam_date) : null,
     f.requiz && f.mistakes ? dueMistakeCount(t) : 0,
   ]);
-  const [tr, cards, retention, todays, missed, open, ratings, lastExam, books, weak] = await Promise.all([
+  const [tr, cards, retention, todays, missed, open, ratings, lastExam, weak] = await Promise.all([
     trends(settings),
     cardCounts(settings),
     retention30(settings),
@@ -61,7 +59,6 @@ export default async function Dashboard() {
     one<{ name: string; date: string; cp: number | null; cars: number | null; bb: number | null; ps: number | null }>(
       "SELECT * FROM exams WHERE kind = 'full_length' ORDER BY date DESC, id DESC LIMIT 1"
     ),
-    bookProgress(),
     weakness(t),
   ]);
   // Only topics with some evidence beyond the "unrated" default.
@@ -69,8 +66,6 @@ export default async function Dashboard() {
     .filter((w) => w.confidence || w.answered || w.mistakes)
     .sort((a, b) => b.score - a.score)
     .slice(0, 5);
-  const bookChapters = books.reduce((a, b) => a + Number(b.total), 0);
-  const bookMastered = books.reduce((a, b) => a + Number(b.mastered), 0);
   const countdown = settings.exam_date ? daysBetween(t, settings.exam_date) : null;
   const plannedToday = todays.filter((x) => isStudy(x.kind)).reduce((a, x) => a + x.duration_min, 0);
   const doneToday = todays.filter((x) => x.done).length;
@@ -138,60 +133,46 @@ export default async function Dashboard() {
         <Tile label="Streak" value={`${tr.streak} ${tr.streak === 1 ? "day" : "days"}`} sub="study or reviews" />
       </div>
 
+      {/* Rows of paired boxes: grid items stretch to their row's height, so each row's two boxes end level. */}
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr] [&>*]:min-w-0">
-        <div className="space-y-6">
-        {f.schedule && (
-        <section className={panelCls}>
-          <div className="mb-2 flex items-center">
-            <h2 className="text-base font-medium text-prose">Today&apos;s plan</h2>
-            <span className="ml-2 text-xs text-faint">
-              {todays.length ? `${doneToday}/${todays.length} done` : ""}
-            </span>
-            <Link href="/schedule" className="ml-auto text-xs text-faint hover:text-prose">
-              Full schedule →
-            </Link>
-          </div>
-          {missed > 0 && (
-            <div className="mb-3 flex flex-wrap items-center gap-3 rounded border border-[#c98500]/40 bg-[#c98500]/10 px-3 py-2 text-sm text-subtle">
-              <span>
-                {missed} unfinished {missed === 1 ? "task" : "tasks"} from earlier days.
+          {f.schedule && (
+          <section className={panelCls}>
+            <div className="mb-2 flex items-center">
+              <h2 className="text-base font-medium text-prose">Today&apos;s plan</h2>
+              <span className="ml-2 text-xs text-faint">
+                {todays.length ? `${doneToday}/${todays.length} done` : ""}
               </span>
-              <RebuildPlan label="Reschedule them" quiet />
+              <Link href="/schedule" className="ml-auto text-xs text-faint hover:text-prose">
+                Full schedule →
+              </Link>
             </div>
-          )}
-          <TaskList
-            tasks={todays}
-            sessionOpen={!!open || !f.timer}
-            empty={
-              settings.exam_date ? (
+            {missed > 0 && (
+              <div className="mb-3 flex flex-wrap items-center gap-3 rounded border border-[#c98500]/40 bg-[#c98500]/10 px-3 py-2 text-sm text-subtle">
                 <span>
-                  Nothing planned today. <RebuildPlan label="Build my study plan" quiet />
+                  {missed} unfinished {missed === 1 ? "task" : "tasks"} from earlier days.
                 </span>
-              ) : (
-                <span>
-                  <Link href="/settings" className="underline">
-                    Set your exam date and hours
-                  </Link>{" "}
-                  to get a plan.
-                </span>
-              )
-            }
-          />
-        </section>
-        )}
-          {f.projection && <ProjectionPanel proj={proj} upside={pointsAvailable([], proj)} compact />}
-          {f.taper && countdown != null && countdown >= 0 && countdown <= 21 && <LogisticsChecklist done={settings.logistics_done} daysLeft={countdown} />}
-          {f.resources && <ResourcesPanel links={settings.links} />}
-        </div>
-
-        <div className="space-y-6">
-          {f.checkin && (
-            <CheckinPanel
-              date={t}
-              today={checkins.find((c) => c.date === t) ?? null}
-              yesterday={checkins.find((c) => c.date === addDays(t, -1)) ?? null}
-              warning={burnoutWarning(checkins, t)}
+                <RebuildPlan label="Reschedule them" quiet />
+              </div>
+            )}
+            <TaskList
+              tasks={todays}
+              sessionOpen={!!open || !f.timer}
+              empty={
+                settings.exam_date ? (
+                  <span>
+                    Nothing planned today. <RebuildPlan label="Build my study plan" quiet />
+                  </span>
+                ) : (
+                  <span>
+                    <Link href="/settings" className="underline">
+                      Set your exam date and hours
+                    </Link>{" "}
+                    to get a plan.
+                  </span>
+                )
+              }
             />
+          </section>
           )}
           {f.flashcards && (
           <section className={panelCls}>
@@ -228,7 +209,7 @@ export default async function Dashboard() {
             </p>
           </section>
           )}
-
+          {f.projection && <ProjectionPanel proj={proj} upside={pointsAvailable([], proj)} compact />}
           {f.weak && (
           <section className={panelCls}>
             <div className="flex items-center">
@@ -267,7 +248,6 @@ export default async function Dashboard() {
             )}
           </section>
           )}
-
           {f.outline && (
           <section className={panelCls}>
             <div className="flex items-center">
@@ -308,43 +288,24 @@ export default async function Dashboard() {
             )}
           </section>
           )}
-
-          {f.books && books.length > 0 && (
-            <section className={panelCls}>
-              <div className="flex items-center">
-                <h2 className="text-base font-medium text-prose">Books</h2>
-                <span className="ml-2 text-xs text-faint">{bookChapters ? `${bookMastered}/${bookChapters} chapters mastered` : ""}</span>
-                <Link href="/books" className="ml-auto text-xs text-faint hover:text-prose">
-                  All books →
-                </Link>
-              </div>
-              {bookChapters ? (
-                <ul className="mt-3 space-y-2.5">
-                  {books.map((b) => (
-                    <li key={b.id}>
-                      <Link href={`/books?book=${b.id}`} className="group block">
-                        <div className="flex items-baseline gap-2 text-xs">
-                          <span className="truncate text-subtle group-hover:text-prose">{b.title.replace(/^MCAT /, "").replace(/ Review$/, "")}</span>
-                          <span className="ml-auto shrink-0 tabular-nums text-faint">
-                            {b.mastered}/{b.total}
-                          </span>
-                        </div>
-                        <BookBar total={Number(b.total)} mastered={Number(b.mastered)} learning={Number(b.learning)} className="mt-1" />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-2 text-sm text-faint">
-                  <Link href="/books" className="underline hover:text-prose">
-                    Add your books&apos; chapters
-                  </Link>{" "}
-                  to track them here.
-                </p>
-              )}
-            </section>
+          {(f.checkin || f.resources) && (
+            <div className="flex flex-col gap-6 [&>*:last-child]:flex-1">
+            {f.checkin && (
+              <CheckinPanel
+                date={t}
+                today={checkins.find((c) => c.date === t) ?? null}
+                yesterday={checkins.find((c) => c.date === addDays(t, -1)) ?? null}
+                warning={burnoutWarning(checkins, t)}
+              />
+            )}
+              {f.resources && <ResourcesPanel links={settings.links} />}
+            </div>
           )}
-        </div>
+          {f.taper && countdown != null && countdown >= 0 && countdown <= 21 && (
+            <div className="lg:col-span-2">
+              <LogisticsChecklist done={settings.logistics_done} daysLeft={countdown} />
+            </div>
+          )}
       </div>
 
       <section className={panelCls}>

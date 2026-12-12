@@ -11,18 +11,34 @@ export type Step = {
   key: string;
   label: string;
   detail: string;
+  /** The block's own notes from the Schedule. */
+  notes?: string;
   done: boolean;
   href?: string;
   action?: string;
   task?: { id: number; section: string; topic_id: string | null };
 };
 
-/** The big "what now" card: the first unfinished step with one button to start it. */
-export default function NextUp({ step, sessionOpen }: { step: Step | null; sessionOpen: boolean }) {
+/** The big "what now" card: the first unfinished block with one button to start it. */
+export default function NextUp({ step, sessionOpen, planned }: { step: Step | null; sessionOpen: boolean; planned: boolean }) {
   const router = useRouter();
   const features = useFeatures();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  if (!step && !planned)
+    return (
+      <div className="rounded-lg border border-line bg-surface p-5">
+        <p className={labelCls}>Next up</p>
+        <p className="mt-1 text-xl font-medium text-prose">Nothing on today&apos;s schedule yet.</p>
+        <p className="mt-1 text-sm text-faint">
+          <Link href="/schedule" className="underline hover:text-prose">
+            Add today&apos;s blocks in Schedule
+          </Link>{" "}
+          and the first one shows here with a Start button.
+        </p>
+      </div>
+    );
 
   if (!step)
     return (
@@ -54,6 +70,7 @@ export default function NextUp({ step, sessionOpen }: { step: Step | null; sessi
         <div className="mr-auto min-w-0">
           <p className="text-2xl font-medium text-prose">{step.label}</p>
           <p className="text-sm text-subtle">{step.detail}</p>
+          {step.notes && <p className="mt-1 whitespace-pre-line text-sm text-faint">{step.notes}</p>}
         </div>
         {label &&
           (step.task ? (
