@@ -101,6 +101,7 @@ function Palette({
     const pages: [boolean, string, string, string?][] = [
       [true, "Dashboard", "/"],
       [f.today, "Today", "/today", "command center next"],
+      [f.today, "Wrap up the day", "/today/wrap", "evening end of day leftovers tomorrow check-in"],
       [f.flashcards, "Review flashcards", "/review", "cards"],
       [f.flashcards, "Decks", "/decks"],
       [f.practice, "Question log", "/practice"],

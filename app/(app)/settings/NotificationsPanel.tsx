@@ -133,7 +133,7 @@ export default function NotificationsPanel({ initial, notifyUrl, checkinOn }: { 
         {checkinOn && (
           <label className="flex flex-wrap items-center gap-2 text-sm text-prose">
             <input type="checkbox" checked={n.checkin} onChange={(e) => save({ ...n, checkin: e.target.checked })} className={check} />
-            Check-in reminder at
+            Evening wrap-up reminder at
             <input type="time" value={toTime(n.checkin_min)} onChange={(e) => save({ ...n, checkin_min: fromTime(e.target.value, n.checkin_min) })} className={inputCls} />
             <span className="text-faint">(skipped if already done)</span>
           </label>

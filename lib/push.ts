@@ -158,7 +158,7 @@ export async function runNotifications(origin: string, now = new Date()): Promis
   if (settings.features.checkin && n.checkin && nowMin >= n.checkin_min && nowMin < n.checkin_min + DAILY_WINDOW_MIN) {
     const done = await one("SELECT 1 AS x FROM checkins WHERE date = ?", [t]);
     if (!done && (await claim(`checkin:${t}`))) {
-      await sendToAll({ title: "Daily check-in", body: "Two minutes: sleep, energy, stress, a win and one fix for tomorrow.", url: "/today", tag: "checkin" }, origin, 3 * 3600);
+      await sendToAll({ title: "Wrap up the day", body: "Tick off what's done, move what's left to tomorrow, and check in.", url: settings.features.today ? "/today/wrap" : "/", tag: "checkin" }, origin, 3 * 3600);
       sent.push("checkin");
     }
   }

@@ -1,0 +1,14 @@
+import { all } from "../../../lib/db";
+import { BACKUP_PAGE, BACKUP_TABLES, type BackupTable } from "../../../lib/backup";
+import { bad, int, route } from "../../../lib/route";
+
+/** One page of one table, for the backup download: GET ?table=cards&offset=0. */
+export const GET = route(async (request) => {
+  const q = request.nextUrl.searchParams;
+  const table = q.get("table") ?? "";
+  if (!(BACKUP_TABLES as readonly string[]).includes(table)) throw bad("Unknown table");
+  const offset = Math.max(0, int(q.get("offset"), 0)!);
+  // The table name comes from the fixed list above, never from the request as-is.
+  const rows = await all<Record<string, unknown>>(`SELECT * FROM ${table as BackupTable} ORDER BY rowid LIMIT ? OFFSET ?`, [BACKUP_PAGE, offset]);
+  return Response.json({ rows, more: rows.length === BACKUP_PAGE }, { headers: { "Cache-Control": "no-store" } });
+});

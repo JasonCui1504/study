@@ -46,6 +46,7 @@ export default function ScheduleClient({
   blocks,
   weeklyHours,
   daysOff,
+  forTopic,
 }: {
   tasks: Task[];
   today: string;
@@ -54,6 +55,8 @@ export default function ScheduleClient({
   blocks: BlockTemplate[];
   weeklyHours: number;
   daysOff: string[];
+  /** Open a new block for this topic straight away (from "Schedule it" on Weak areas). */
+  forTopic?: { id: string; section: string } | null;
 }) {
   const router = useRouter();
   const [tasks, setTasks] = useState(initial);
@@ -74,7 +77,11 @@ export default function ScheduleClient({
   );
   const view: View = picked ?? (narrow ? "agenda" : "week");
   const [cursor, setCursor] = useState(today); // any date inside the shown month/week
-  const [editing, setEditing] = useState<(Partial<Task> & { date: string }) | null>(null);
+  const [editing, setEditing] = useState<(Partial<Task> & { date: string }) | null>(() =>
+    forTopic
+      ? { date: today, start_min: null, duration_min: 60, section: forTopic.section, topic_id: forTopic.id, kind: forTopic.section === "cars" ? "cars" : "content" }
+      : null
+  );
   const [selected, setSelected] = useState<string | null>(today);
   const [error, setError] = useState("");
   const [deleted, setDeleted] = useState<Task | null>(null);
@@ -368,7 +375,16 @@ export default function ScheduleClient({
         }}
       />
 
-      {editing && <TaskForm task={editing} onClose={() => setEditing(null)} />}
+      {editing && (
+        <TaskForm
+          task={editing}
+          onClose={() => {
+            setEditing(null);
+            // Drop ?topic= so a reload doesn't open the form again.
+            if (forTopic) window.history.replaceState(null, "", "/schedule");
+          }}
+        />
+      )}
       {deleted && (
         <div className="animate-fade-up fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 rounded-full border border-line bg-surface px-5 py-3 text-sm text-prose shadow-lg">
           <span className="max-w-[60vw] truncate">Deleted “{deleted.title}”</span>

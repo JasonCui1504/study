@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FEATURES, featureLabel, type FeatureId } from "../../../lib/features";
+import BackupPanel from "./BackupPanel";
 import NotificationsPanel from "./NotificationsPanel";
 import StartFresh from "./StartFresh";
 import type { Settings } from "../../../lib/settings";
@@ -388,6 +389,8 @@ export default function SettingsClient({
       <NotificationsPanel initial={settings.notify} notifyUrl={notifyUrl} checkinOn={s.features.checkin} />
 
       <p className="text-xs text-faint">Time zone: {s.time_zone} (follows this browser)</p>
+
+      <BackupPanel />
 
       <StartFresh />
     </div>

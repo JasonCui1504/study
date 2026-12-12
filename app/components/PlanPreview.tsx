@@ -12,9 +12,11 @@ const MAX = 6;
  * title and checklist progress, with the next study block highlighted. The
  * notes, tick boxes and Start buttons live on Today, which every row opens.
  */
-export default function PlanPreview({ tasks, href }: { tasks: Task[]; href: string }) {
+export default function PlanPreview({ tasks, href, empty, showNext = true }: { tasks: Task[]; href: string; empty?: React.ReactNode; showNext?: boolean }) {
   if (!tasks.length)
-    return (
+    return empty ? (
+      <p className="py-3 text-sm text-faint">{empty}</p>
+    ) : (
       <p className="py-3 text-sm text-faint">
         Nothing on today&apos;s schedule.{" "}
         <Link href="/schedule" className="underline hover:text-prose">
@@ -23,7 +25,7 @@ export default function PlanPreview({ tasks, href }: { tasks: Task[]; href: stri
       </p>
     );
 
-  const next = tasks.find((t) => !t.done && isStudy(t.kind));
+  const next = showNext ? tasks.find((t) => !t.done && isStudy(t.kind)) : undefined;
   const shown = tasks.slice(0, MAX);
   return (
     <ul className="space-y-0.5">

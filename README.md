@@ -5,6 +5,11 @@ A personal MCAT study tool built with the same stack and look as the photography
 
 ## Features
 
+**Settings → Backup** downloads everything (schedule, cards and review history, sessions, practice, exams, mistakes,
+notes, check-ins, settings) as one JSON file. The browser fetches each table 500 rows at a time from `/api/backup` and
+builds the file itself, so big collections don't hit the host's response-size limit; logins and push keys are left
+out (`lib/backup.ts`).
+
 **Settings → Start fresh** clears the areas you pick (plan, blocks, cards, sessions, practice, exams, mistakes,
 books, outline ratings, check-ins, settings); your login and time zone stay. Type "clear" to confirm.
 
@@ -17,7 +22,8 @@ dashboard and ⌘K palette and sends its pages to Settings; no data is deleted).
   start one. "Next up" is the first unfinished study block, with one button to start it (and its timer). Nothing is
   generated here: what you write on the Schedule is what shows. Each block's to-do list shows as tick boxes; ticking
   the last one marks the block done. To-dos are stored in the block's notes as "- …" / "- [x] …" lines
-  (`lib/checklist.ts`).
+  (`lib/checklist.ts`). **Wrap up the day** (`/today/wrap`, linked from Today and ⌘K): time studied against the targets,
+  what's done, unfinished blocks to tick off or move to tomorrow (as "any time"), the check-in and tomorrow's blocks.
 - **Daily targets & scorecard.** Daily goals for study hours, cards reviewed, questions and CARS passages (Settings →
   Sprint), progress bars on the dashboard and Today, and a 14-day grid of the days you hit them.
 - **Focus timer.** Focus/break cycles (25/5, 50/10, 90/15 or your own) inside the study timer, with a chime and a
@@ -38,8 +44,8 @@ dashboard and ⌘K palette and sends its pages to Settings; no data is deleted).
 - **Resources hub.** Editable links (UWorld, AAMC, Khan Academy, Jack Westin…) on the dashboard and in ⌘K.
 - **Phone notifications (Settings → Notifications).** Web push to the home-screen app (iPhone needs iOS 16.4+ and the
   app added via Share → Add to Home Screen) or any browser: a heads-up before each study block (WORK blocks are
-  skipped), a morning summary (hours planned, cards and re-quizzes due, first block) and an evening check-in reminder
-  if it isn't done. Turn it on per device in Settings or the phone view's Decks sheet. The signing keys are made on
+  skipped), a morning summary (hours planned, cards and re-quizzes due, first block) and an evening wrap-up reminder
+  if the check-in isn't done (it opens `/today/wrap`). Turn it on per device in Settings or the phone view's Decks sheet. The signing keys are made on
   first use and stored in the database (`lib/push.ts`, `public/sw.js`). Reminders are sent when
   `/api/notify?token=…` is opened, so point a free pinger (cron-job.org, every 5 minutes) at the link shown in
   Settings; Vercel Hobby's cron runs only once a day. Each reminder goes out once, however often it's pinged.
@@ -81,7 +87,10 @@ dashboard and ⌘K palette and sends its pages to Settings; no data is deleted).
   - *CARS*: one entry per passage with time (min:sec) and score; average time vs. the 10-minute target, accuracy by
     discipline and over time.
   - *Weak areas*: every outline topic scored 1 (strong) – 5 (weak) from confidence, practice accuracy, recent mistakes
-    and the section's last full-length scores (`lib/weakness.ts`). The planner uses this score.
+    and the section's last full-length scores (`lib/weakness.ts`). The planner uses this score. "Not touched yet"
+    lists topics with nothing logged against them (no timer session, finished block, questions, mistake, reviewed
+    card, Outline tick or notes; all CARS topics count once a passage is logged), with coverage per section and a
+    "Schedule it" link that opens a new block for the topic (`/schedule?topic=…`, `lib/coverage.ts`).
 - **Schedule.** "+ Add block" (or click the calendar): pick what it's for (C/P, CARS, B/B, P/S, or General with
   Flashcards, Full-length, Break, Work…), a time and a to-do list (Enter for the next item). Leave the title empty and
   it's named after its category ("CARS block"); type and topic are under More options (`lib/categories.ts`). Blocks

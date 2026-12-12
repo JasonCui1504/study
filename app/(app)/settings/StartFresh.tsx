@@ -30,7 +30,7 @@ export default function StartFresh() {
       <div>
         <h2 className="text-sm font-medium text-prose">Start fresh</h2>
         <p className="text-xs text-faint">
-          Clears the areas you tick so you can add your own. This can&apos;t be undone. Your login stays, and the starter decks, books and AAMC list
+          Clears the areas you tick so you can add your own. This can&apos;t be undone, so download a backup first. Your login stays, and the starter decks, books and AAMC list
           won&apos;t come back. The built-in schedule blocks always stay available.
         </p>
       </div>

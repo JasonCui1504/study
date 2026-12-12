@@ -71,6 +71,9 @@ export default async function TodayPage() {
             {doneCount}/{tasks.length} blocks done
           </p>
         )}
+        <Link href="/today/wrap" className="rounded border border-line px-3 py-1.5 text-sm text-subtle transition-colors hover:border-faint hover:text-prose">
+          Wrap up the day →
+        </Link>
       </div>
 
       <NextUp step={next} sessionOpen={!!open} planned={tasks.length > 0} />

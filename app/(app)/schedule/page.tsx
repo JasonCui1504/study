@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { all } from "../../../lib/db";
 import { BUILTIN_BLOCKS, type BlockTemplate } from "../../../lib/blocks";
+import { topic } from "../../../lib/outline";
 import { today, type Task } from "../../../lib/queries";
 import ScheduleClient from "./ScheduleClient";
 import { gate } from "../../../lib/gate";
@@ -8,8 +9,10 @@ import { gate } from "../../../lib/gate";
 export const metadata: Metadata = { title: "Schedule" };
 export const dynamic = "force-dynamic";
 
-export default async function SchedulePage() {
+export default async function SchedulePage({ searchParams }: { searchParams: Promise<{ topic?: string }> }) {
   const settings = await gate("schedule");
+  // ?topic=1A.2 (from "Schedule it" on Weak areas) opens a new block for that topic.
+  const forTopic = topic((await searchParams).topic);
   const [tasks, custom] = await Promise.all([
     all<Task>("SELECT * FROM tasks ORDER BY date, COALESCE(start_min, 9999), id"),
     all<{ id: number; name: string; kind: string; section: string; duration_min: number; notes: string; builtin: string | null }>("SELECT * FROM block_templates ORDER BY name"),
@@ -39,6 +42,7 @@ export default async function SchedulePage() {
       blocks={blocks}
       weeklyHours={settings.hours.reduce((a, h) => a + h, 0)}
       daysOff={settings.days_off}
+      forTopic={forTopic ? { id: forTopic.id, section: forTopic.section } : null}
     />
   );
 }

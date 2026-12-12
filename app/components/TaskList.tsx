@@ -17,7 +17,20 @@ import TaskNotes from "./TaskNotes";
  * A day's tasks with a done checkbox and a button to start a study session on one.
  * With `details`, each also shows its topic and the notes written on the Schedule.
  */
-export default function TaskList({ tasks, sessionOpen, empty, details }: { tasks: Task[]; sessionOpen: boolean; empty?: React.ReactNode; details?: boolean }) {
+export default function TaskList({
+  tasks,
+  sessionOpen,
+  empty,
+  details,
+  moveTo,
+}: {
+  tasks: Task[];
+  sessionOpen: boolean;
+  empty?: React.ReactNode;
+  details?: boolean;
+  /** A date to offer "Tomorrow →" for unfinished blocks (they move there as "any time"). */
+  moveTo?: string;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState<number | null>(null);
   const [error, setError] = useState("");
@@ -70,7 +83,17 @@ export default function TaskList({ tasks, sessionOpen, empty, details }: { tasks
               ▶ Start
             </button>
           )}
-          {t.kind === "cards" && !t.done && (
+          {moveTo && !t.done && (
+            <button
+              disabled={busy === t.id}
+              onClick={() => act(t.id, () => api(`tasks/${t.id}`, "PATCH", { date: moveTo, start_min: null }))}
+              className="shrink-0 rounded border border-line px-2 py-1 text-xs text-subtle transition-colors hover:border-accent hover:text-prose"
+              title="Move this block to tomorrow, at any time"
+            >
+              Tomorrow →
+            </button>
+          )}
+          {t.kind === "cards" && !t.done && !moveTo && (
             <Link href="/review" className="shrink-0 rounded border border-line px-2 py-1 text-xs text-subtle hover:border-accent hover:text-prose">
               Review
             </Link>

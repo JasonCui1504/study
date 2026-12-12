@@ -46,7 +46,13 @@ export default function NextUp({ step, sessionOpen, planned }: { step: Step | nu
       <div className="rounded-lg border border-accent/60 bg-accent-dim/40 p-5">
         <p className={labelCls}>Next up</p>
         <p className="mt-1 text-2xl font-medium text-prose">Everything for today is done. 🎉</p>
-        <p className="text-sm text-faint">Rest up. Tomorrow&apos;s plan will be here in the morning.</p>
+        <p className="text-sm text-faint">
+          Rest up.{" "}
+          <Link href="/today/wrap" className="underline hover:text-prose">
+            Wrap up the day
+          </Link>{" "}
+          to check in and see tomorrow.
+        </p>
       </div>
     );
 
