@@ -8,8 +8,9 @@ import { sectionShort, SECTIONS, GENERAL_COLOR } from "../../../lib/sections";
 import { addDays, clock, hm, niceDate, weekStart } from "../../../lib/time";
 import RebuildPlan from "../../components/RebuildPlan";
 import TaskList from "../../components/TaskList";
-import { api, errMsg, ghostCls, inputCls, quietBtnCls } from "../../ui";
+import { api, btnCls, errMsg, ghostCls, inputCls, quietBtnCls } from "../../ui";
 import TaskForm from "./TaskForm";
+import { itemCounts } from "../../../lib/checklist";
 import BalancePanel from "./BalancePanel";
 import BlockPalette, { paletteDrag } from "./BlockPalette";
 import { analyzeWeek } from "../../../lib/balance";
@@ -261,12 +262,17 @@ export default function ScheduleClient({
               </button>
             </>
           )}
-          <button onClick={() => setEditing({ date: selected ?? today, start_min: dayStart, duration_min: 60 })} className={quietBtnCls}>
-            + Task
+          <button onClick={() => setEditing({ date: selected ?? today, start_min: dayStart, duration_min: 60 })} className={btnCls}>
+            + Add block
           </button>
           <RebuildPlan
-            label={hasPlan ? "Rebuild plan" : "Build my plan"}
-            confirmText={hasPlan ? "Rebuild the plan from today? Unfinished generated tasks are redistributed; done tasks and ones you added or moved stay." : undefined}
+            quiet
+            label={hasPlan ? "Auto-plan: rebuild" : "Auto-plan"}
+            confirmText={
+              hasPlan
+                ? "Rebuild the automatic plan from today? Its unfinished blocks are spread out again; done blocks and ones you added or moved stay."
+                : "Fill your schedule from today to the exam with automatically planned blocks (content review, practice, CARS, flashcards)? Blocks you added stay."
+            }
           />
         </div>
       </div>
@@ -343,7 +349,7 @@ export default function ScheduleClient({
           <div className="mb-1 flex items-center">
             <h2 className="text-sm font-medium text-prose">{niceDate(selected, { weekday: "long", month: "long", day: "numeric" })}</h2>
             <button onClick={() => setEditing({ date: selected, start_min: dayStart, duration_min: 60 })} className={`${ghostCls} ml-auto`}>
-              + add task
+              + add block
             </button>
           </div>
           <TaskList tasks={byDate.get(selected) ?? []} sessionOpen={false} empty="Nothing planned. A rest day!" />
@@ -395,6 +401,7 @@ function Chip({ t, onOpen, draggable, onDrag }: { t: Task; onOpen: (t: Task) => 
       style={{ background: blockBackground(t, "33"), borderLeft: `2px solid ${color}` }}
     >
       <span className="truncate">{t.kind === "exam" ? "🎯 " : ""}{t.title}</span>
+      {itemCounts(t.notes).total > 0 && <span className="ml-auto shrink-0 text-faint">{itemCounts(t.notes).done}/{itemCounts(t.notes).total}</span>}
     </button>
   );
 }
@@ -830,6 +837,7 @@ function WeekView({
                     {height > 30 && (
                       <p className="truncate text-faint">
                         {clock(p.start)} · {sectionShort(t.section)}
+                        {itemCounts(t.notes).total > 0 && ` · ${itemCounts(t.notes).done}/${itemCounts(t.notes).total}`}
                       </p>
                     )}
                     <div
@@ -880,6 +888,7 @@ function Agenda({ today, byDate, onOpen }: { today: string; byDate: Map<string, 
                     <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: blockColor(t) }} />
                     <span className={`flex-1 truncate text-sm ${t.done ? "text-faint line-through" : "text-prose"}`}>{t.title}</span>
                     <span className="shrink-0 text-xs text-faint">
+                      {itemCounts(t.notes).total > 0 && `${itemCounts(t.notes).done}/${itemCounts(t.notes).total} · `}
                       {t.start_min != null ? clock(t.start_min) : ""} · {hm(t.duration_min)}
                     </span>
                   </button>

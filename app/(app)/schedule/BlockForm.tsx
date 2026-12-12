@@ -5,6 +5,8 @@ import { useState } from "react";
 import type { BlockTemplate } from "../../../lib/blocks";
 import { KIND_LABELS, TASK_KINDS } from "../../../lib/planner";
 import Modal from "../../components/Modal";
+import TodoEditor from "../../components/TodoEditor";
+import { joinNotes, splitNotes, type Todo } from "../../../lib/checklist";
 import DurationInput from "../../components/DurationInput";
 import SectionSelect from "../../components/SectionSelect";
 import { api, btnCls, errMsg, inputCls, labelCls, quietBtnCls } from "../../ui";
@@ -18,8 +20,10 @@ export default function BlockForm({ block, onClose }: { block: Partial<BlockTemp
     kind: block?.kind ?? "custom",
     section: block?.section ?? "",
     duration_min: block?.duration_min ?? 60,
-    notes: block?.notes ?? "",
   });
+  const split = splitNotes(block?.notes ?? "");
+  const [todos, setTodos] = useState<Todo[]>(split.todos);
+  const [note, setNote] = useState(split.note);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -28,8 +32,9 @@ export default function BlockForm({ block, onClose }: { block: Partial<BlockTemp
     setBusy(true);
     setError("");
     try {
-      if (block?.custom) await api(`blocks/${block.custom}`, "PATCH", f);
-      else await api("blocks", "POST", { ...f, builtin });
+      const data = { ...f, notes: joinNotes(todos.map((t) => ({ ...t, done: false })), note) };
+      if (block?.custom) await api(`blocks/${block.custom}`, "PATCH", data);
+      else await api("blocks", "POST", { ...data, builtin });
       onClose();
       router.refresh();
     } catch (err) {
@@ -65,17 +70,14 @@ export default function BlockForm({ block, onClose }: { block: Partial<BlockTemp
           <span className={labelCls}>Default length</span>
           <DurationInput minutes={f.duration_min} onChange={(v) => setF((x) => ({ ...x, duration_min: v }))} className="mt-1" />
         </div>
-        <label className="block">
-          <span className={labelCls}>Notes (shown on the block)</span>
-          <textarea
-            value={f.notes}
-            onChange={(e) => setF({ ...f, notes: e.target.value })}
-            rows={3}
-            placeholder={"Kaplan Biochem ch. 2\n- Read pp. 41–58\n- Redo the practice problems"}
-            className={`${inputCls} mt-1 w-full`}
-          />
-          <span className="mt-1 block text-[11px] text-faint">Start a line with “- ” to make it a tick box on Today. Add as many as you like.</span>
-        </label>
+        <div>
+          <span className={labelCls}>To do</span>
+          <p className="text-[11px] text-faint">Every copy you put on the calendar starts with these.</p>
+          <div className="mt-1">
+            <TodoEditor ticks={false} todos={todos} onChange={setTodos} />
+          </div>
+        </div>
+        <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Notes (optional)" className={`${inputCls} w-full`} aria-label="Notes" />
         <p className="text-[11px] text-faint">
           The category decides how the balance check counts it. Work, Rest and Exam day aren&apos;t study time.
         </p>

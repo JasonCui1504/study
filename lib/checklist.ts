@@ -30,3 +30,22 @@ export function itemCounts(notes: string): { done: number; total: number } {
   const items = parseNotes(notes).filter((l) => l.kind === "item");
   return { done: items.filter((l) => l.kind === "item" && l.done).length, total: items.length };
 }
+
+export type Todo = { text: string; done: boolean };
+
+/** Notes split into the to-do list and the plain note (every other line). */
+export function splitNotes(notes: string): { todos: Todo[]; note: string } {
+  const todos: Todo[] = [];
+  const note: string[] = [];
+  for (const l of parseNotes(notes)) {
+    if (l.kind === "item") todos.push({ text: l.text, done: l.done });
+    else note.push(l.text);
+  }
+  return { todos, note: note.join("\n") };
+}
+
+/** Back to the stored form: the note first, then one "- " line per to-do. Empty to-dos are dropped. */
+export function joinNotes(todos: Todo[], note: string): string {
+  const items = todos.filter((t) => t.text.trim()).map((t) => `- ${t.done ? "[x] " : ""}${t.text.trim()}`);
+  return [note.trim(), ...items].filter(Boolean).join("\n");
+}

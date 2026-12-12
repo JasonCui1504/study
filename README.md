@@ -15,9 +15,9 @@ dashboard and ⌘K palette and sends its pages to Settings; no data is deleted).
 
 - **Today (`/today`).** Today's blocks from the Schedule, in time order, with their topics and notes; tick them off or
   start one. "Next up" is the first unfinished study block, with one button to start it (and its timer). Nothing is
-  generated here: what you write on the Schedule is what shows. Lines in a block's notes that start with "- " become
-  tick boxes (as many as you like); ticking the last one marks the block done. The ticks are saved in the notes as
-  "- [x] …" (`lib/checklist.ts`).
+  generated here: what you write on the Schedule is what shows. Each block's to-do list shows as tick boxes; ticking
+  the last one marks the block done. To-dos are stored in the block's notes as "- …" / "- [x] …" lines
+  (`lib/checklist.ts`).
 - **Daily targets & scorecard.** Daily goals for study hours, cards reviewed, questions and CARS passages (Settings →
   Sprint), progress bars on the dashboard and Today, and a 14-day grid of the days you hit them.
 - **Focus timer.** Focus/break cycles (25/5, 50/10, 90/15 or your own) inside the study timer, with a chime and a
@@ -82,10 +82,14 @@ dashboard and ⌘K palette and sends its pages to Settings; no data is deleted).
     discipline and over time.
   - *Weak areas*: every outline topic scored 1 (strong) – 5 (weak) from confidence, practice accuracy, recent mistakes
     and the section's last full-length scores (`lib/weakness.ts`). The planner uses this score.
-- **Schedule.** Set your exam date and hours per weekday and it generates a plan in three phases: content review over
-  every AAMC outline topic (more time for low-confidence topics), practice sets, then weekly full-lengths with review
-  days. Daily flashcards and CARS run throughout. Month, week (hourly, drag to move or resize) and agenda views.
-  "Rebuild plan" redistributes missed tasks and keeps finished work and anything you moved by hand.
+- **Schedule.** "+ Add block" (or click the calendar): pick what it's for (C/P, CARS, B/B, P/S, or General with
+  Flashcards, Full-length, Break, Work…), a time and a to-do list (Enter for the next item). Leave the title empty and
+  it's named after its category ("CARS block"); type and topic are under More options (`lib/categories.ts`). Blocks
+  show their to-do progress ("2/3") on the calendar. Month, week (hourly, drag to move or resize) and agenda views.
+  **Auto-plan** (optional, asks first): from your exam date and hours per weekday it generates a plan in three phases:
+  content review over every AAMC outline topic (more time for low-confidence topics), practice sets, then weekly
+  full-lengths with review days, with daily flashcards and CARS. Rebuilding redistributes its missed blocks and keeps
+  finished work and anything you added or moved by hand.
   A **block palette** of best-practice blocks (content review per section, practice passages, question bank, AAMC
   section bank, CARS, flashcards, weak-topic and mistake review, full-length and its review, breaks, rest day) drags
   onto the week or month view, or tap a block and then tap the calendar. **WORK** blocks (and any custom block you
