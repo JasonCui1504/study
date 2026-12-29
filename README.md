@@ -7,8 +7,8 @@ A personal MCAT study tool built with the same stack and look as the photography
 
 **Settings → Backup** downloads everything (schedule, cards and review history, sessions, practice, exams, mistakes,
 notes, check-ins, settings) as one JSON file. The browser fetches each table 500 rows at a time from `/api/backup` and
-builds the file itself, so big collections don't hit the host's response-size limit; logins and push keys are left
-out (`lib/backup.ts`).
+builds the file itself, so big collections don't hit the host's response-size limit; logins, push keys and card
+images are left out (`lib/backup.ts`).
 
 **Settings → Start fresh** clears the areas you pick (plan, blocks, cards, sessions, practice, exams, mistakes,
 books, outline ratings, check-ins, settings); your login and time zone stay. Type "clear" to confirm.
@@ -69,8 +69,9 @@ dashboard and ⌘K palette and sends its pages to Settings; no data is deleted).
   import** (`.apkg`/`.colpkg`, Decks → Import from Anki): the file is read in the browser (`fflate`, `fzstd` and
   sql.js served from `public/vendor`), both the old and the new collection formats; cards are rendered through
   their note-type templates, clozes stay clozes, Anki's decks become decks (choose the depth), and review progress,
-  suspended cards and tags come along. Re-importing skips notes already here (`cards.ext_id`). Images and audio
-  aren't imported. Four starter decks
+  suspended cards and tags come along. Images are shrunk in the browser and stored
+  in the database (`media` table, served from `/api/media/<hash>`, `lib/anki-media.ts`); audio isn't imported.
+  Re-importing skips notes already here (`cards.ext_id`), but adds images to ones that lack them. Four starter decks
   (amino acids, physics/gen-chem equations, biochem, psych/soc) are seeded on first run.
 - **Phone view (`/m`).** Flashcard review sized for a phone: tap the card to flip, grade buttons at the bottom within
   thumb reach, deck/section/mode in a bottom sheet, safe-area padding for the notch and home indicator. Open

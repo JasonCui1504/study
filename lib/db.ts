@@ -56,6 +56,13 @@ const SCHEMA = [
   )`,
   `CREATE INDEX IF NOT EXISTS cards_due ON cards (due)`,
   `CREATE INDEX IF NOT EXISTS cards_deck ON cards (deck_id)`,
+  // Images on imported cards, stored once by content hash (lib/media.ts).
+  `CREATE TABLE IF NOT EXISTS media (
+    hash TEXT PRIMARY KEY,
+    type TEXT NOT NULL,
+    data BLOB NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`,
   // Every grade given; prev holds the card's state before it, for undo.
   `CREATE TABLE IF NOT EXISTS reviews (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
