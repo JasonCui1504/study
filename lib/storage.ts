@@ -14,7 +14,7 @@ export const VERCEL_HOBBY = [
 
 // Fixed list, so table names never come from outside.
 const GROUPS = [
-  { id: "images", label: "Card images", tables: ["media"] },
+  { id: "images", label: "Pictures", tables: ["media"] },
   { id: "cards", label: "Flashcards", tables: ["cards", "decks"] },
   { id: "reviews", label: "Review history", tables: ["reviews"] },
   { id: "practice", label: "Practice, exams and mistakes", tables: ["questions", "question_attempts", "practice_sets", "cars_passages", "exams", "aamc_materials", "mistakes"] },
@@ -89,15 +89,4 @@ export async function storageReport() {
     account,
     images: { count: Number(images?.n ?? 0), avg: Number(images?.avg ?? 0), max: Number(images?.max ?? 0) },
   };
-}
-
-export function formatBytes(n: number): string {
-  if (n < 1000) return `${Math.round(n)} B`;
-  const units = ["KB", "MB", "GB", "TB"];
-  let i = -1;
-  do {
-    n /= 1000;
-    i++;
-  } while (n >= 999.5 && i < units.length - 1);
-  return `${n < 10 ? n.toFixed(1).replace(/\.0$/, "") : Math.round(n)} ${units[i]}`;
 }

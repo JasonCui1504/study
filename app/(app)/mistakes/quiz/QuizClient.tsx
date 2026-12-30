@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { MISTAKE_REASONS } from "../../../../lib/mistake-reasons";
+import { mediaHashes } from "../../../../lib/media";
+import { render } from "../../../../lib/markup";
 import { topic } from "../../../../lib/outline";
 import { INTERVALS, type QuizItem } from "../../../../lib/requiz-schedule";
 import { sectionColor, sectionShort } from "../../../../lib/sections";
@@ -11,6 +13,15 @@ import { Shots } from "../../../components/Shots";
 import { api, btnCls, errMsg, labelCls, panelCls, quietBtnCls } from "../../../ui";
 
 const LETTERS = "ABCDEFGHIJ";
+
+/** Screenshots that aren't already part of the bank question shown. */
+function extraShots(m: QuizItem): string {
+  const shown = new Set(m.stem ? mediaHashes(`${m.passage}\n${m.stem}\n${m.choices}`) : []);
+  return m.images
+    .split(" ")
+    .filter((h) => !shown.has(h))
+    .join(" ");
+}
 
 /** One due mistake at a time: try it, reveal the answer and your takeaway, then say whether you got it. */
 export default function QuizClient({ items }: { items: QuizItem[] }) {
@@ -83,9 +94,9 @@ export default function QuizClient({ items }: { items: QuizItem[] }) {
               {i + 1} / {items.length}
             </span>
           </div>
-          {m.passage && <p className="mb-3 max-h-60 overflow-y-auto whitespace-pre-wrap rounded bg-lift p-3 text-sm text-subtle">{m.passage}</p>}
-          <Shots images={m.images} />
-          <p className="whitespace-pre-wrap text-prose">{m.stem || m.question}</p>
+          {m.passage && <div className="card-body mb-3 max-h-60 overflow-y-auto rounded bg-lift p-3 text-sm text-subtle" dangerouslySetInnerHTML={{ __html: render(m.passage) }} />}
+          <Shots images={extraShots(m)} />
+          {m.stem ? <div className="card-body text-prose" dangerouslySetInnerHTML={{ __html: render(m.stem) }} /> : <p className="whitespace-pre-wrap text-prose">{m.question}</p>}
           {choices.length > 0 && (
             <ul className="mt-3 space-y-1.5">
               {choices.map((c, k) => {
@@ -104,7 +115,7 @@ export default function QuizClient({ items }: { items: QuizItem[] }) {
                       }`}
                     >
                       <span className="mr-2 text-faint">{LETTERS[k]}.</span>
-                      {c}
+                      <span className="card-body" dangerouslySetInnerHTML={{ __html: render(c) }} />
                     </button>
                   </li>
                 );
@@ -122,7 +133,7 @@ export default function QuizClient({ items }: { items: QuizItem[] }) {
               {m.explanation && (
                 <div>
                   <p className={labelCls}>Explanation</p>
-                  <p className="mt-1 whitespace-pre-wrap text-sm text-subtle">{m.explanation}</p>
+                  <div className="card-body mt-1 text-sm text-subtle" dangerouslySetInnerHTML={{ __html: render(m.explanation) }} />
                 </div>
               )}
               <div>

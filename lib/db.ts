@@ -64,6 +64,13 @@ const SCHEMA = [
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
   // Every grade given; prev holds the card's state before it, for undo.
+  // Pages of a backup being restored, until they're swapped in (app/api/restore).
+  `CREATE TABLE IF NOT EXISTS restore_pages (
+    tbl TEXT NOT NULL,
+    n INTEGER NOT NULL,
+    data TEXT NOT NULL,
+    PRIMARY KEY (tbl, n)
+  )`,
   `CREATE TABLE IF NOT EXISTS reviews (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     card_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,

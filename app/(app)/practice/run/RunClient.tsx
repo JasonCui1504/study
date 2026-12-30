@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { mediaHashes } from "../../../../lib/media";
 import { plain, render } from "../../../../lib/markup";
 import { topic } from "../../../../lib/outline";
 import { sectionShort } from "../../../../lib/sections";
@@ -21,6 +22,9 @@ type Q = {
   answer: number | null;
   explanation: string;
 };
+
+/** Stored pictures are attached to the mistake instead. */
+const STORED = /!\[[^\]]*\]\(\/api\/media\/[^)]*\)/g;
 
 const MODE_LABEL: Record<string, string> = { unseen: "New questions", missed: "Missed last time", all: "All questions" };
 
@@ -272,7 +276,8 @@ export default function RunClient({ params, today }: { params: Record<string, st
             topic_id: q.topic_id,
             question_id: q.id,
             reason: result?.correct ? "guess" : "content",
-            question: `${plain(q.stem)}${chosen != null && q.answer != null ? `\nPicked ${LETTERS[chosen]}; answer ${LETTERS[q.answer]}: ${plain(q.choices[q.answer] ?? "")}` : ""}`,
+            images: [...new Set(mediaHashes(`${q.passage}\n${q.stem}\n${q.choices.join("\n")}`))].slice(0, 10).join(" "),
+            question: `${plain(q.stem.replace(STORED, "")).trim()}${chosen != null && q.answer != null ? `\nPicked ${LETTERS[chosen]}; answer ${LETTERS[q.answer]}: ${plain(q.choices[q.answer] ?? "")}` : ""}`,
           }}
           onClose={() => setLogging(false)}
           onSaved={() => setLogged((l) => new Set(l).add(q.id))}

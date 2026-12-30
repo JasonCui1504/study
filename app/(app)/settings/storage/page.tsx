@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MEDIA_MAX } from "../../../../lib/media";
-import { formatBytes, storageReport, TURSO_FREE, VERCEL_HOBBY } from "../../../../lib/storage";
+import { formatBytes } from "../../../../lib/bytes";
+import { storageReport, TURSO_FREE, VERCEL_HOBBY } from "../../../../lib/storage";
 import { labelCls, panelCls } from "../../../ui";
 import BrowserStorage from "./BrowserStorage";
 
@@ -63,7 +64,7 @@ export default async function StoragePage() {
           </>
         )}
         <div className="space-y-1 text-xs text-faint">
-          {r.images.count > 0 && <p>Room for about {short(left / r.images.avg)} more card images at your average size.</p>}
+          {r.images.count > 0 && <p>Room for about {short(left / r.images.avg)} more pictures at your average size.</p>}
           {!usage && !r.exact && <p>The size is estimated from what&apos;s stored, so the real figure is a bit higher.</p>}
           {!usage && <p>The limit is shared by every database on your Turso account; other sites&apos; databases aren&apos;t counted here.</p>}
           {state === "error" && <p className="text-[#e0a030]">⚠ Couldn&apos;t get your account&apos;s usage from Turso. Check TURSO_API_TOKEN and TURSO_ORG.</p>}

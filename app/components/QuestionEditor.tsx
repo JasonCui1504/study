@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { render } from "../../lib/markup";
+import PictureText from "./PictureText";
 import SectionSelect from "./SectionSelect";
 import TopicSelect from "./TopicSelect";
-import { ghostCls, inputCls, labelCls } from "../ui";
+import { ghostCls, inputCls, labelCls, quietBtnCls } from "../ui";
 
 export type QuestionDraft = {
   source: string;
@@ -34,6 +35,8 @@ export const emptyDraft = (d: Partial<QuestionDraft> = {}): QuestionDraft => ({
 });
 
 export const LETTERS = "ABCDEFGHIJ";
+/** Choice text when A–D are part of the screenshot. */
+const IN_PICTURE = "(in the picture)";
 
 /** Problems that would make the question unusable or confusing, shown before saving. */
 export function draftProblems(d: QuestionDraft): string[] {
@@ -96,20 +99,25 @@ export default function QuestionEditor({ value, onChange, compact = false }: { v
           </div>
 
           {showPassage || value.passage ? (
-            <label className="block">
+            <div>
               <span className={labelCls}>Passage (shared by the questions on it)</span>
-              <textarea value={value.passage} onChange={(e) => set({ passage: e.target.value })} rows={4} className={`${inputCls} mt-1 w-full`} />
-            </label>
+              <PictureText label="Passage" value={value.passage} onChange={(v) => set({ passage: v })} rows={4} className="mt-1" />
+            </div>
           ) : (
             <button type="button" onClick={() => setShowPassage(true)} className={ghostCls}>
               + Add a passage
             </button>
           )}
 
-          <label className="block">
-            <span className={labelCls}>Question</span>
-            <textarea value={value.stem} onChange={(e) => set({ stem: e.target.value })} rows={3} className={`${inputCls} mt-1 w-full`} />
-          </label>
+          <div>
+            <span className={labelCls}>Question · type it, or paste a screenshot</span>
+            <PictureText label="Question" value={value.stem} onChange={(v) => set({ stem: v })} rows={3} className="mt-1" />
+            {/!\[/.test(value.stem) && value.choices.length > 0 && value.choices.every((c) => !c.trim()) && (
+              <button type="button" onClick={() => set({ choices: value.choices.map(() => IN_PICTURE) })} className={`${quietBtnCls} mt-2`}>
+                The choices are in the picture
+              </button>
+            )}
+          </div>
 
           <fieldset>
             <legend className={labelCls}>Choices · pick the right one</legend>
@@ -120,12 +128,7 @@ export default function QuestionEditor({ value, onChange, compact = false }: { v
                     <input type="radio" checked={value.answer === i} onChange={() => set({ answer: i })} className="accent-[#4a7c59]" />
                     {LETTERS[i]}
                   </label>
-                  <textarea
-                    value={c}
-                    onChange={(e) => setChoice(i, e.target.value)}
-                    rows={1}
-                    className={`${inputCls} min-h-[34px] flex-1 resize-y ${value.answer === i ? "border-accent" : ""}`}
-                  />
+                  <PictureText label={`Choice ${LETTERS[i]}`} value={c} onChange={(v) => setChoice(i, v)} rows={1} className={`min-h-[34px] resize-y ${value.answer === i ? "border-accent" : ""}`} />
                   <button type="button" onClick={() => removeChoice(i)} className="pt-1.5 text-faint hover:text-red-400" aria-label={`Remove choice ${LETTERS[i]}`}>
                     ×
                   </button>
@@ -140,10 +143,10 @@ export default function QuestionEditor({ value, onChange, compact = false }: { v
             {!value.choices.length && <p className="mt-1 text-[11px] text-faint">No choices: you&apos;ll grade yourself after seeing the explanation.</p>}
           </fieldset>
 
-          <label className="block">
+          <div>
             <span className={labelCls}>Explanation</span>
-            <textarea value={value.explanation} onChange={(e) => set({ explanation: e.target.value })} rows={3} className={`${inputCls} mt-1 w-full`} />
-          </label>
+            <PictureText label="Explanation" value={value.explanation} onChange={(v) => set({ explanation: v })} rows={3} className="mt-1" />
+          </div>
           {!compact && <input value={value.tags} onChange={(e) => set({ tags: e.target.value })} placeholder="Tags (optional)" className={`${inputCls} w-full`} />}
         </>
       )}

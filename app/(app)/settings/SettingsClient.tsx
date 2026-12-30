@@ -20,12 +20,14 @@ export default function SettingsClient({
   notifyUrl,
   off,
   cleared,
+  restored,
 }: {
   settings: Settings;
   feedUrl: string;
   notifyUrl: string;
   off: string;
   cleared: boolean;
+  restored: boolean;
 }) {
   const router = useRouter();
   const [s, setS] = useState(settings);
@@ -99,6 +101,7 @@ export default function SettingsClient({
     <div className="mx-auto max-w-3xl space-y-6">
       <h1 className="text-xl font-medium text-prose">Settings</h1>
 
+      {restored && <p className="rounded border border-[#5fb877]/40 bg-[#5fb877]/10 px-3 py-2 text-sm text-subtle">Your backup is restored.</p>}
       {cleared && (
         <p className="rounded border border-[#5fb877]/40 bg-[#5fb877]/10 px-3 py-2 text-sm text-subtle">
           All clear. Set your exam date and hours below, then build your schedule from blocks on the Schedule page.
