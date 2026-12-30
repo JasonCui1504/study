@@ -1,6 +1,7 @@
 // The small markup cards use, rendered to HTML. Everything is escaped first,
 // so only these constructs produce tags:
 //   **bold**  *italic*  `code`  x^{2}  H_{2}O  ![alt](https://…)  line breaks
+//   (an image can also be a stored one, /api/media/<hash>)
 //   {{c1::answer}} / {{c1::answer::hint}} clozes (see renderCloze)
 
 // A cloze answer or hint may hold one level of {…} (H_{2}O, x^{2}).
@@ -11,7 +12,7 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 function inline(html: string): string {
   return html
-    .replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/g, '<img src="$2" alt="$1" class="card-img" />')
+    .replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+|\/api\/media\/[0-9a-f]{32})\)/g, '<img src="$2" alt="$1" class="card-img" />')
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/(^|[^*])\*([^*\s][^*]*?)\*/g, "$1<em>$2</em>")
     .replace(/`([^`]+)`/g, "<code>$1</code>")

@@ -2,16 +2,17 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { InitSqlJsStatic, SqlJsStatic } from "sql.js";
 import { guessSection, parseAnki, type AnkiNote, type AnkiPackage } from "../../lib/anki";
+import { linkImages, uploadImages, usedImages } from "../../lib/anki-media";
 import { clozeNumbers } from "../../lib/cards";
 import SectionSelect from "./SectionSelect";
 import { api, btnCls, errMsg, inputCls, labelCls } from "../ui";
 
 // Import an Anki package. The file is read entirely in the browser (it can be
-// hundreds of MB with media); only the card text and scheduling are sent, in
-// batches. With `deck` set, everything goes into that deck; otherwise Anki's
+// hundreds of MB with media); only the card text, scheduling and the images
+// the cards use are sent, in batches. With `deck` set, everything goes into that deck; otherwise Anki's
 // decks become decks here (at a chosen depth), or everything into one deck.
 
 type Deck = { id: number; name: string };
@@ -56,8 +57,10 @@ export default function AnkiImport({ deck, decks = [] }: { deck?: Deck; decks?: 
   const [keepProgress, setKeepProgress] = useState(true);
   const [keepTags, setKeepTags] = useState(true);
   const [keepSuspended, setKeepSuspended] = useState(true);
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const [result, setResult] = useState<{ cards: number; duplicates: number; decks: Deck[] } | null>(null);
+  const [keepImages, setKeepImages] = useState(true);
+  const bytes = useRef<Uint8Array | null>(null);
+  const [progress, setProgress] = useState<{ what: "images" | "cards"; done: number; total: number } | null>(null);
+  const [result, setResult] = useState<{ cards: number; duplicates: number; updated: number; lostImages: number; decks: Deck[] } | null>(null);
 
   const maxDepth = useMemo(() => Math.max(1, ...(pkg?.notes.map((n) => n.deck.length) ?? [1])), [pkg]);
   const groups = useMemo(() => {
@@ -78,7 +81,7 @@ export default function AnkiImport({ deck, decks = [] }: { deck?: Deck; decks?: 
     setFile(f.name);
     try {
       const SQL = await loadSqlJs();
-      const p = parseAnki(new Uint8Array(await f.arrayBuffer()), SQL);
+      const p = parseAnki((bytes.current = new Uint8Array(await f.arrayBuffer())), SQL);
       if (!p.notes.length) throw new Error("No cards found in that file.");
       // Start at the first deck level that actually splits the cards.
       let d = 1;
@@ -97,11 +100,16 @@ export default function AnkiImport({ deck, decks = [] }: { deck?: Deck; decks?: 
   async function run() {
     if (!pkg) return;
     setError("");
-    setProgress({ done: 0, total: totalCards });
+    const used = keepImages && bytes.current ? usedImages(pkg.notes) : [];
+    setProgress(used.length ? { what: "images", done: 0, total: used.length } : { what: "cards", done: 0, total: totalCards });
     let cards = 0;
+    let updated = 0;
     let duplicates = 0;
     const touched: Deck[] = [];
     try {
+      // Images first, so no card ever points at one that isn't there yet.
+      const images = used.length ? await uploadImages(bytes.current!, pkg.images, used, (done) => setProgress({ what: "images", done, total: used.length })) : new Map<number, string>();
+      setProgress({ what: "cards", done: 0, total: totalCards });
       for (const g of groups) {
         let deckId: number;
         let name: string;
@@ -117,21 +125,23 @@ export default function AnkiImport({ deck, decks = [] }: { deck?: Deck; decks?: 
         for (let i = 0; i < g.notes.length; i += BATCH) {
           const batch = g.notes.slice(i, i + BATCH).map((n) => ({
             ext_id: n.ext_id,
-            front: n.front,
-            back: n.back,
-            extra: n.extra,
+            front: linkImages(n.front, images),
+            back: linkImages(n.back, images),
+            extra: linkImages(n.extra, images),
             tags: keepTags ? n.tags : "",
             schedule: keepProgress ? n.schedule : {},
             suspended: keepSuspended ? n.suspended : [],
           }));
-          const r = await api<{ cards: number; duplicates: number }>("cards/import-anki", "POST", { deck_id: deckId, keep_progress: keepProgress, notes: batch });
+          const r = await api<{ cards: number; duplicates: number; updated: number }>("cards/import-anki", "POST", { deck_id: deckId, keep_progress: keepProgress, notes: batch });
           cards += r.cards;
           duplicates += r.duplicates;
+          updated += r.updated;
           setProgress((p) => p && { ...p, done: Math.min(p.total, p.done + g.notes.slice(i, i + BATCH).reduce((a, n) => a + cardCount(n), 0)) });
         }
       }
-      setResult({ cards, duplicates, decks: touched });
+      setResult({ cards, duplicates, updated, lostImages: used.length - images.size, decks: touched });
       setPkg(null);
+      bytes.current = null;
       router.refresh();
     } catch (err) {
       setError(`${errMsg(err)}${cards ? ` (${cards} cards were imported before this; importing again skips them).` : ""}`);
@@ -144,7 +154,7 @@ export default function AnkiImport({ deck, decks = [] }: { deck?: Deck; decks?: 
     <div className="space-y-3">
       <p className="text-sm text-subtle">
         In Anki: <em>File → Export…</em>, choose <b>Anki Deck Package (.apkg)</b>, tick <em>Include scheduling information</em> to bring your review progress, and save. Then pick the file
-        here. It&apos;s read in your browser; images and audio aren&apos;t imported.
+        here. It&apos;s read in your browser. Tick <em>Include media</em> too if you want the cards&apos; images; audio isn&apos;t imported.
       </p>
       <input
         type="file"
@@ -168,7 +178,13 @@ export default function AnkiImport({ deck, decks = [] }: { deck?: Deck; decks?: 
           </p>
           <ul className="space-y-0.5 text-xs text-faint">
             <li>{pkg.scheduled ? `${pkg.scheduled.toLocaleString()} ${pkg.scheduled === 1 ? "card has" : "cards have"} review history.` : "No review history in this file (all cards start as new)."}</li>
-            {pkg.withMedia > 0 && <li>{pkg.withMedia.toLocaleString()} {pkg.withMedia === 1 ? "note references" : "notes reference"} images or audio, which won&apos;t come across.</li>}
+            {pkg.withImages > 0 && <li>{pkg.withImages.toLocaleString()} {pkg.withImages === 1 ? "note has" : "notes have"} images ({pkg.images.length.toLocaleString()} in all).</li>}
+            {pkg.missingImages > 0 && (
+              <li>
+                {pkg.missingImages.toLocaleString()} {pkg.missingImages === 1 ? "image isn't" : "images aren't"} in this file. If that&apos;s most of them, export again from Anki with <em>Include media</em> ticked.
+              </li>
+            )}
+            {pkg.withAudio > 0 && <li>{pkg.withAudio.toLocaleString()} {pkg.withAudio === 1 ? "note has" : "notes have"} audio, which won&apos;t come across.</li>}
             {pkg.skipped > 0 && <li>{pkg.skipped.toLocaleString()} skipped (image occlusion or empty).</li>}
           </ul>
 
@@ -250,6 +266,12 @@ export default function AnkiImport({ deck, decks = [] }: { deck?: Deck; decks?: 
               <input type="checkbox" checked={keepProgress && pkg.scheduled > 0} disabled={!pkg.scheduled} onChange={(e) => setKeepProgress(e.target.checked)} className="accent-[#4a7c59]" />
               Keep review progress
             </label>
+            {pkg.images.length > 0 && (
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={keepImages} onChange={(e) => setKeepImages(e.target.checked)} className="accent-[#4a7c59]" />
+                Include images
+              </label>
+            )}
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={keepSuspended} onChange={(e) => setKeepSuspended(e.target.checked)} className="accent-[#4a7c59]" />
               Keep suspended cards suspended
@@ -273,7 +295,7 @@ export default function AnkiImport({ deck, decks = [] }: { deck?: Deck; decks?: 
       {progress && (
         <div>
           <p className="text-sm text-subtle">
-            Importing… {progress.done.toLocaleString()} / {progress.total.toLocaleString()} cards
+            {progress.what === "images" ? "Adding images" : "Importing"}… {progress.done.toLocaleString()} / {progress.total.toLocaleString()} {progress.what}
           </p>
           <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-lift">
             <div className="h-full rounded-full bg-[#4a7c59] transition-all" style={{ width: `${(progress.done / Math.max(1, progress.total)) * 100}%` }} />
@@ -285,6 +307,8 @@ export default function AnkiImport({ deck, decks = [] }: { deck?: Deck; decks?: 
         <div className="rounded-lg border border-[#3f8f56]/50 bg-[#3f8f56]/10 p-3 text-sm text-prose">
           Imported {result.cards.toLocaleString()} cards
           {result.duplicates > 0 && <span className="text-faint"> ({result.duplicates.toLocaleString()} notes were already here and were skipped)</span>}.{" "}
+          {result.updated > 0 && <>Added images to {result.updated.toLocaleString()} {result.updated === 1 ? "note" : "notes"} already here. </>}
+          {result.lostImages > 0 && <>{result.lostImages.toLocaleString()} {result.lostImages === 1 ? "image" : "images"} couldn&apos;t be read and {result.lostImages === 1 ? "was" : "were"} left out. </>}
           {[...new Map(result.decks.map((d) => [d.id, d])).values()].slice(0, 8).map((d, i) => (
             <span key={d.id}>
               {i > 0 && " · "}

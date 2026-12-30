@@ -1,10 +1,12 @@
 import { addCards, type CardSchedule, type NewCard } from "../../../../lib/card-store";
-import { all } from "../../../../lib/db";
+import { all, getDb } from "../../../../lib/db";
 import { bad, body, id, route } from "../../../../lib/route";
 
 // One batch of notes from the Anki importer (parsed in the browser, see
 // lib/anki.ts). Notes already imported (same Anki id) are skipped, so the same
-// deck can be imported again after adding to it in Anki.
+// deck can be imported again after adding to it in Anki. The exception: a card
+// that is the same except for images it lacks gets them added, so a deck first
+// imported without images can be completed without losing its progress.
 
 const MAX = 1000;
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
@@ -19,6 +21,13 @@ const iso = (v: unknown) => {
   if (Number.isNaN(d.getTime())) throw bad("Bad scheduling date");
   return d.toISOString();
 };
+
+const IMG = /!\[[^\]]*\]\([^)\s]*\)/g;
+const imageCount = (s: string) => s.match(IMG)?.length ?? 0;
+/** Card text ignoring images, spacing and the emphasis marks around them. */
+const bare = (s: string) => s.replace(IMG, "").replace(/[\s*]/g, "");
+
+type Existing = { id: number; ext_id: string; front: string; back: string; extra: string };
 
 function sched(v: unknown): CardSchedule {
   const s = (v ?? {}) as Record<string, unknown>;
@@ -49,18 +58,35 @@ export const POST = route(async (request) => {
 
   const ids = [...new Set(raw.map((n) => text(n.ext_id, 200)).filter(Boolean))];
   const have = new Set<string>();
+  const existing = new Map<string, Existing[]>();
   for (let i = 0; i < ids.length; i += 500) {
     const chunk = ids.slice(i, i + 500);
-    const rows = await all<{ ext_id: string }>(`SELECT DISTINCT ext_id FROM cards WHERE ext_id IN (${chunk.map(() => "?").join(", ")})`, chunk);
-    for (const r of rows) have.add(r.ext_id);
+    const rows = await all<Existing>(`SELECT id, ext_id, front, back, extra FROM cards WHERE ext_id IN (${chunk.map(() => "?").join(", ")})`, chunk);
+    for (const r of rows) {
+      have.add(r.ext_id);
+      const same = existing.get(r.ext_id);
+      if (same) same.push(r);
+      else existing.set(r.ext_id, [r]);
+    }
   }
 
   const notes: NewCard[] = [];
+  const updates: { sql: string; args: (string | number)[] }[] = [];
   let duplicates = 0;
+  let updated = 0;
   for (const n of raw) {
     const ext = text(n.ext_id, 200) || null;
     if (ext && have.has(ext)) {
-      duplicates++;
+      const next = { front: text(n.front, 20000).trim(), back: text(n.back, 20000).trim(), extra: text(n.extra, 20000).trim() };
+      const images = imageCount(next.front + next.back + next.extra);
+      const stale = images
+        ? (existing.get(ext) ?? []).filter(
+            (c) => images > imageCount(c.front + c.back + c.extra) && bare(c.front) === bare(next.front) && bare(c.back) === bare(next.back) && bare(c.extra) === bare(next.extra)
+          )
+        : [];
+      for (const c of stale) updates.push({ sql: "UPDATE cards SET front = ?, back = ?, extra = ? WHERE id = ?", args: [next.front, next.back, next.extra, c.id] });
+      if (stale.length) updated++;
+      else duplicates++;
       continue;
     }
     if (ext) have.add(ext);
@@ -78,6 +104,7 @@ export const POST = route(async (request) => {
       suspended: Array.isArray(n.suspended) ? n.suspended.map((x) => Math.round(num(x, 0, 500))) : [],
     });
   }
+  if (updates.length) await (await getDb()).batch(updates, "write");
   const cards = notes.length ? await addCards(deckId, notes) : [];
-  return { imported: notes.filter((n) => n.front.trim()).length, cards: cards.length, duplicates };
+  return { imported: notes.filter((n) => n.front.trim()).length, cards: cards.length, duplicates, updated };
 });

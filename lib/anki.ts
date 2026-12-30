@@ -9,7 +9,8 @@ import { fromHtml } from "./anki-html";
 // types are rendered through their card templates (so a "Basic and reversed"
 // note becomes two cards); cloze note types keep their {{c1::…}} text and
 // become one card per cloze here too. Review progress comes along when the
-// export included scheduling. Images and audio are not imported.
+// export included scheduling. Images become ![](anki-image:N) references, which
+// the importer uploads and links (lib/anki-media.ts). Audio is not imported.
 
 /** One card's memory state, in the app's FSRS columns. */
 export type AnkiSched = {
@@ -39,12 +40,21 @@ export type AnkiNote = {
   suspended: number[];
 };
 
+/** An image file in the package: its name in Anki and its entry in the zip. */
+export type AnkiImage = { name: string; entry: string };
+
 export type AnkiPackage = {
   notes: AnkiNote[];
+  /** Images the notes use; N in anki-image:N is the position here. */
+  images: AnkiImage[];
   /** Notes left out: image occlusion, empty fronts. */
   skipped: number;
-  /** Notes whose fields reference images or audio (not imported). */
-  withMedia: number;
+  /** Notes with at least one image from the package. */
+  withImages: number;
+  /** Image files the notes mention that aren't in the package. */
+  missingImages: number;
+  /** Notes with audio (not imported). */
+  withAudio: number;
   noteTypes: string[];
   scheduled: number;
 };
@@ -83,7 +93,9 @@ function protobuf(buf: Uint8Array): Map<number, (number | Uint8Array)[]> {
       i += 4;
       continue;
     } else break;
-    out.set(field, [...(out.get(field) ?? []), val]);
+    const seen = out.get(field);
+    if (seen) seen.push(val);
+    else out.set(field, [val]);
   }
   return out;
 }
@@ -200,10 +212,42 @@ function schedule(
   };
 }
 
+// Newer packages zstd-compress each file; older ones store them as they are.
+const unzstd = (b: Uint8Array) => (b[0] === 0x28 && b[1] === 0xb5 && b[2] === 0x2f && b[3] === 0xfd ? decompress(b) : b);
+
+/** The package's media list: file name → zip entry. JSON in older packages, protobuf in newer ones. */
+function mediaEntries(raw: Uint8Array | undefined): Map<string, string> {
+  const out = new Map<string, string>();
+  if (!raw?.length) return out;
+  try {
+    const list = unzstd(raw);
+    if (list[0] === 0x7b) {
+      for (const [entry, name] of Object.entries(JSON.parse(utf8.decode(list)) as Record<string, string>)) out.set(name.normalize("NFC"), entry);
+    } else {
+      (protobuf(list).get(1) ?? []).forEach((m, i) => {
+        if (m instanceof Uint8Array) out.set(pbString(protobuf(m), 1).normalize("NFC"), String(i));
+      });
+    }
+  } catch {}
+  return out;
+}
+
+/** Reads the given images out of the package, by zip entry. Unreadable ones are left out. */
+export function readAnkiImages(file: Uint8Array, images: AnkiImage[]): Map<string, Uint8Array> {
+  const want = new Set(images.map((m) => m.entry));
+  const out = new Map<string, Uint8Array>();
+  for (const [entry, data] of Object.entries(unzipSync(file, { filter: (f) => want.has(f.name) }))) {
+    try {
+      out.set(entry, unzstd(data));
+    } catch {}
+  }
+  return out;
+}
+
 export function parseAnki(file: Uint8Array, SQL: SqlJsStatic): AnkiPackage {
   let files: Record<string, Uint8Array>;
   try {
-    files = unzipSync(file, { filter: (f) => f.name.startsWith("collection.") });
+    files = unzipSync(file, { filter: (f) => f.name.startsWith("collection.") || f.name === "media" });
   } catch {
     throw new Error("That isn't an Anki package (.apkg or .colpkg).");
   }
@@ -227,10 +271,36 @@ export function parseAnki(file: Uint8Array, SQL: SqlJsStatic): AnkiPackage {
     }
 
     const out: AnkiNote[] = [];
+    const media = mediaEntries(files.media);
+    const images: AnkiImage[] = [];
+    const imageIndex = new Map<string, number>();
+    const missing = new Set<string>();
+    const image = (src: string): string => {
+      // File names in fields may be HTML-escaped or percent-encoded.
+      const plainName = src.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").normalize("NFC");
+      let name = plainName;
+      if (!media.has(name)) {
+        try {
+          name = decodeURIComponent(plainName).normalize("NFC");
+        } catch {}
+      }
+      const entry = media.get(name);
+      if (entry === undefined) {
+        if (name && !name.startsWith("data:")) missing.add(name);
+        return "";
+      }
+      let i = imageIndex.get(name);
+      if (i === undefined) {
+        i = images.push({ name, entry }) - 1;
+        imageIndex.set(name, i);
+      }
+      return `![](anki-image:${i})`;
+    };
     const used = new Set<string>();
     const typeNames = new Set<string>();
     let skipped = 0;
-    let withMedia = 0;
+    let withImages = 0;
+    let withAudio = 0;
     let scheduled = 0;
     for (const n of rows(db, "SELECT id, guid, mid, flds, tags FROM notes ORDER BY id")) {
       const nt = types.get(Number(n.mid));
@@ -241,7 +311,7 @@ export function parseAnki(file: Uint8Array, SQL: SqlJsStatic): AnkiPackage {
       }
       const values = String(n.flds).split("\x1f");
       const fields: Record<string, string> = Object.fromEntries(nt.fields.map((f, i) => [f, values[i] ?? ""]));
-      if (/<img\b|\[sound:/i.test(String(n.flds))) withMedia++;
+      if (/\[sound:/i.test(String(n.flds))) withAudio++;
       const deck = decks.get(cards[0].did) ?? ["Imported"];
       const tags = String(n.tags ?? "").trim().replace(/\s+/g, " ").slice(0, 500);
       const sched: Record<number, AnkiSched> = {};
@@ -256,12 +326,12 @@ export function parseAnki(file: Uint8Array, SQL: SqlJsStatic): AnkiPackage {
           skipped++;
           continue;
         }
-        const front = fromHtml(raw);
+        const front = fromHtml(raw, image);
         if (!front) {
           skipped++;
           continue;
         }
-        const extra = fromHtml(backPart(renderTemplate(tmpl.a, fields, { cloze: "drop", frontSide: "" }), /\{\{\s*FrontSide\s*\}\}/.test(tmpl.a)));
+        const extra = fromHtml(backPart(renderTemplate(tmpl.a, fields, { cloze: "drop", frontSide: "" }), /\{\{\s*FrontSide\s*\}\}/.test(tmpl.a)), image);
         for (const c of cards) {
           const s = schedule(c, crt, lastRev.get(c.id));
           if (s) {
@@ -270,22 +340,25 @@ export function parseAnki(file: Uint8Array, SQL: SqlJsStatic): AnkiPackage {
           }
           if (c.queue === -1) suspended.push(c.ord + 1);
         }
+        if (`${front}${extra}`.includes("(anki-image:")) withImages++;
         out.push({ ext_id: String(n.guid), deck, front, back: "", extra, tags, schedule: sched, suspended });
         continue;
       }
 
+      let hasImage = false;
       for (const c of cards) {
         const tmpl = nt.tmpls.find((t) => t.ord === c.ord) ?? nt.tmpls[0];
         if (!tmpl) continue;
         const q = renderTemplate(tmpl.q, fields);
-        const front = fromHtml(q);
-        const back = fromHtml(backPart(renderTemplate(tmpl.a, fields, { frontSide: q }), /\{\{\s*FrontSide\s*\}\}/.test(tmpl.a)));
+        const front = fromHtml(q, image);
+        const back = fromHtml(backPart(renderTemplate(tmpl.a, fields, { frontSide: q }), /\{\{\s*FrontSide\s*\}\}/.test(tmpl.a)), image);
         const ext = `${n.guid}:${c.ord}`;
         if (!front || used.has(ext)) {
           skipped++;
           continue;
         }
         used.add(ext);
+        hasImage ||= `${front}${back}`.includes("(anki-image:");
         const s = schedule(c, crt, lastRev.get(c.id));
         if (s) scheduled++;
         out.push({
@@ -299,8 +372,9 @@ export function parseAnki(file: Uint8Array, SQL: SqlJsStatic): AnkiPackage {
           suspended: c.queue === -1 ? [0] : [],
         });
       }
+      if (hasImage) withImages++;
     }
-    return { notes: out, skipped, withMedia, noteTypes: [...typeNames], scheduled };
+    return { notes: out, images, skipped, withImages, missingImages: missing.size, withAudio, noteTypes: [...typeNames], scheduled };
   } finally {
     db.close();
   }

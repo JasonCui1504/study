@@ -50,7 +50,7 @@ export default function BackupPanel() {
       <h2 className="text-sm font-medium text-prose">Backup</h2>
       <p className="text-sm text-faint">
         Download everything you&apos;ve entered as one file: schedule, flashcards and review history, study time, practice, exams, mistakes,
-        notes, check-ins and settings. Your password and notification keys aren&apos;t included. Worth doing every week or two.
+        notes, check-ins and settings. Your password, notification keys and card images aren&apos;t included (import the Anki file again to get images back). Worth doing every week or two.
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <button onClick={download} disabled={busy} className={quietBtnCls}>

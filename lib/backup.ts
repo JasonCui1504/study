@@ -1,7 +1,8 @@
 // "Download a backup" (Settings): every table of your study data, saved as one
 // JSON file. The browser fetches each table a page at a time and puts the file
 // together itself, so a big flashcard collection doesn't hit the host's
-// response-size limit. Your login and the push-notification keys are left out.
+// response-size limit. Your login and the push-notification keys are left out,
+// and so are card images (importing the same Anki file again brings them back).
 
 export const BACKUP_TABLES = [
   "settings",

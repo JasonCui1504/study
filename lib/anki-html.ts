@@ -15,7 +15,8 @@ GREEK.forEach((g, i) => {
   ENTITIES[g[0].toUpperCase() + g.slice(1)] = String.fromCodePoint(0x391 + i + (i >= 17 ? 1 : 0));
 });
 
-export function fromHtml(s: string): string {
+/** `image` turns an <img> with a local file name into markup ("" drops it); without it only web images are kept. */
+export function fromHtml(s: string, image?: (src: string) => string): string {
   return s
     .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, "")
@@ -27,7 +28,10 @@ export function fromHtml(s: string): string {
     .replace(/<(i|em)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, _t, x: string) => (x.trim() ? `*${x}*` : x))
     .replace(/<sup\b[^>]*>(.*?)<\/sup>/gi, "^{$1}")
     .replace(/<sub\b[^>]*>(.*?)<\/sub>/gi, "_{$1}")
-    .replace(/<img[^>]*src="(https?:\/\/[^"]+)"[^>]*>/gi, "![]($1)")
+    .replace(/<img\b[^>]*?\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>/gi, (_, a?: string, b?: string, c?: string) => {
+      const src = a ?? b ?? c ?? "";
+      return /^https?:\/\/[^\s)]+$/i.test(src) ? `![](${src})` : (image?.(src) ?? "");
+    })
     .replace(/<[^>]+>/g, "")
     .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
     .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))

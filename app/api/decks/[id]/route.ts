@@ -1,4 +1,5 @@
 import { run } from "../../../../lib/db";
+import { deleteDeck } from "../../../../lib/media-store";
 import { bad, body, id, route, str } from "../../../../lib/route";
 import { SECTION_IDS } from "../../../../lib/sections";
 
@@ -16,8 +17,6 @@ export const PATCH = route<{ id: string }>(async (request, p) => {
 });
 
 export const DELETE = route<{ id: string }>(async (_request, p) => {
-  const deckId = id(p.id);
-  await run("DELETE FROM cards WHERE deck_id = ?", [deckId]);
-  await run("DELETE FROM decks WHERE id = ?", [deckId]);
+  await deleteDeck(id(p.id));
   return { ok: true };
 });
