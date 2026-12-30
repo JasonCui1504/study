@@ -119,6 +119,7 @@ function Palette({
       [f.stats, "Stats", "/stats"],
       [f.stats, "Study report", "/print/report", "report summary pdf weekly progress export"],
       [true, "Settings", "/settings", "features targets"],
+      [true, "Storage & limits", "/settings/storage", "space usage database images quota"],
     ];
     for (const [on, label, href, kw] of pages) add(on, { id: `p:${href}`, group: "Go to", label, keywords: kw, run: go(href) });
     if (f.reference) for (const s of SHEETS) out.push({ id: `r:${s.id}`, group: "Reference", label: s.title, run: go(`/reference?sheet=${s.id}`) });
