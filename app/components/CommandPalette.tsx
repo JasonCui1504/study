@@ -118,6 +118,7 @@ function Palette({
       [f.reference, "Reference sheets", "/reference", "equations formulas"],
       [f.stats, "Stats", "/stats"],
       [f.stats, "Study report", "/print/report", "report summary pdf weekly progress export"],
+      [f.flashcards, "Offline decks", "/offline", "download without internet"],
       [true, "Settings", "/settings", "features targets"],
       [true, "Storage & limits", "/settings/storage", "space usage database images quota"],
     ];

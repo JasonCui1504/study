@@ -23,6 +23,7 @@ export default function FlashcardTabs() {
     <div className="mb-5 flex flex-wrap items-center gap-1">
       {tab("/review", "Review")}
       {tab("/decks", "Decks")}
+      {tab("/offline", "Offline")}
       {features.phone && (
       <Link href="/m" className="ml-auto text-xs text-faint hover:text-prose" title="A phone-sized review screen; add it to your home screen">
         📱 Phone view

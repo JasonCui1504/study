@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { CardRow } from "../../lib/cards";
+import { sendReviews, updateCopy } from "../../lib/offline";
 import { api, errMsg } from "../ui";
 
 // The review queue shared by the desktop Review page and the phone view (/m):
 // loading cards, grading, learning steps that come back within the session,
-// undo, flag and suspend. The views only differ in layout.
+// undo, flag and suspend. The views only differ in layout. Cards come from the
+// server, or from this device on the /offline page (a different ReviewSource).
 
 export type QCard = {
   id: number;
@@ -36,10 +39,36 @@ export const MODES = [
   { id: "cram", label: "Cram (no scheduling)" },
 ];
 
+type Filters = { mode: string; deck: string; section: string; topic: string };
+
+export type ReviewSource = {
+  load: (f: Filters) => Promise<QCard[]>;
+  grade: (cardId: number, rating: Grade, durationMs: number) => Promise<{ due: string; previews: QCard["previews"] }>;
+  undo: (cardId: number) => Promise<unknown>;
+};
+
+const SERVER: ReviewSource = {
+  async load({ mode, deck, section, topic }) {
+    // Grades given offline go first, or those cards would come up again.
+    await sendReviews().catch(() => {});
+    const qs = new URLSearchParams({ mode, ...(deck && { deck }), ...(section && { section }), ...(topic && { topic }) });
+    return (await api<{ cards: QCard[] }>(`review?${qs}`)).cards;
+  },
+  async grade(cardId, rating, durationMs) {
+    const r = await api<{ due: string; previews: QCard["previews"]; prev_state: number; fsrs: Partial<CardRow> }>("review", "POST", { card_id: cardId, rating, duration_ms: durationMs });
+    void updateCopy(cardId, r.fsrs, { state: r.prev_state, by: 1 });
+    return r;
+  },
+  async undo(cardId) {
+    const r = await api<{ prev: Partial<CardRow> }>("review/undo", "POST", { card_id: cardId });
+    void updateCopy(cardId, r.prev, { state: r.prev.state ?? 0, by: -1 });
+  },
+};
+
 // Cards graded into a short learning step come back in this session once due.
 const RELEARN_WINDOW_MS = 20 * 60_000;
 
-export function useReview(initial: { mode: string; deck: string; section: string; topic: string }) {
+export function useReview(initial: Filters, source: ReviewSource = SERVER) {
   const [mode, setModeRaw] = useState(initial.mode);
   const [deck, setDeckRaw] = useState(initial.deck);
   const [section, setSectionRaw] = useState(initial.section);
@@ -57,12 +86,12 @@ export function useReview(initial: { mode: string; deck: string; section: string
   // (Re)load the queue whenever the filters change; the setters below set `loading`.
   useEffect(() => {
     let cancelled = false;
-    const qs = new URLSearchParams({ mode, ...(deck && { deck }), ...(section && { section }), ...(initial.topic && { topic: initial.topic }) });
-    api<{ cards: QCard[] }>(`review?${qs}`)
-      .then((r) => {
+    source
+      .load({ mode, deck, section, topic: initial.topic })
+      .then((cards) => {
         if (cancelled) return;
-        setQueue(r.cards.slice(1));
-        setCurrent(r.cards[0] ?? null);
+        setQueue(cards.slice(1));
+        setCurrent(cards[0] ?? null);
         setLearning([]);
         setHistory([]);
         setDone(0);
@@ -75,7 +104,7 @@ export function useReview(initial: { mode: string; deck: string; section: string
     return () => {
       cancelled = true;
     };
-  }, [mode, deck, section, initial.topic]);
+  }, [mode, deck, section, initial.topic, source]);
 
   const filter = (set: (v: string) => void) => (v: string) => {
     setLoading(true);
@@ -111,11 +140,7 @@ export function useReview(initial: { mode: string; deck: string; section: string
       if (mode === "cram") {
         if (r === 1) q = [...q, current];
       } else {
-        const res = await api<{ due: string; previews: QCard["previews"] }>("review", "POST", {
-          card_id: current.id,
-          rating: r,
-          duration_ms: Date.now() - startedAt.current,
-        });
+        const res = await source.grade(current.id, r, Date.now() - startedAt.current);
         const due = Date.parse(res.due);
         if (due - Date.now() < RELEARN_WINDOW_MS) l = [...l, { card: { ...current, previews: res.previews, state: 1 }, due }];
       }
@@ -134,7 +159,7 @@ export function useReview(initial: { mode: string; deck: string; section: string
     if (!last || busy) return;
     setBusy(true);
     try {
-      if (mode !== "cram") await api("review/undo", "POST");
+      if (mode !== "cram") await source.undo(last.id);
       setHistory((h) => h.slice(0, -1));
       setLearning((l) => l.filter((x) => x.card.id !== last.id));
       setQueue((q) => (current ? [current, ...q.filter((c) => c.id !== last.id)] : q.filter((c) => c.id !== last.id)));
@@ -153,6 +178,7 @@ export function useReview(initial: { mode: string; deck: string; section: string
     const value = field === "flagged" ? !current.flagged : true;
     try {
       await api(`cards/${current.id}`, "PATCH", { [field]: value });
+      void updateCopy(current.id, { [field]: value ? 1 : 0 });
       if (field === "suspended") advance(queue, learning);
       else setCurrent({ ...current, flagged: value ? 1 : 0 });
     } catch (err) {

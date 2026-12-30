@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { STUDY_COOKIE, verifySessionToken } from "../../lib/auth";
+import OfflineSync from "../components/OfflineSync";
 import { gate } from "../../lib/gate";
 
 // The phone flashcard view: no site header or footer, sized to the screen
@@ -25,5 +26,10 @@ export default async function PhoneLayout({ children }: { children: React.ReactN
   const store = await cookies();
   if (!verifySessionToken(store.get(STUDY_COOKIE)?.value)) redirect("/login?next=/m");
   await gate("flashcards", "phone");
-  return <div className="phone-shell">{children}</div>;
+  return (
+    <div className="phone-shell">
+      {children}
+      <OfflineSync />
+    </div>
+  );
 }
