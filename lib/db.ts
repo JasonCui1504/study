@@ -284,6 +284,9 @@ const MIGRATIONS = [
   "CREATE INDEX IF NOT EXISTS cards_ext ON cards (ext_id)",
   // Your edits to a built-in schedule block: the built-in's key ("b:…"), one row per edited block.
   "ALTER TABLE block_templates ADD COLUMN builtin TEXT",
+  // Reviews made offline: an id from the device, so syncing twice counts once.
+  "ALTER TABLE reviews ADD COLUMN client_id TEXT",
+  "CREATE UNIQUE INDEX IF NOT EXISTS reviews_client ON reviews (client_id)",
   "CREATE UNIQUE INDEX IF NOT EXISTS block_templates_builtin ON block_templates (builtin)",
 ];
 

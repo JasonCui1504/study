@@ -1,6 +1,6 @@
 import type { Grade } from "ts-fsrs";
 import { all, getDb, one } from "../../../lib/db";
-import { FSRS_FIELDS, fsrsValues, previews, scheduler, toFsrs, type CardRow } from "../../../lib/cards";
+import { FSRS_FIELDS, fsrsValues, intervalMix, previews, scheduler, toFsrs, type CardRow } from "../../../lib/cards";
 import { cardCounts, today } from "../../../lib/queries";
 import { bad, body, HttpError, id, int, route } from "../../../lib/route";
 import { TOPICS } from "../../../lib/outline";
@@ -55,15 +55,7 @@ export const GET = route(async (request) => {
     const reviewLimit = Math.max(0, settings.max_reviews - Number(reviewedOld?.n ?? 0));
     const due = await all<CardRow & { deck_name: string }>(`${base} AND c.state != 0 AND c.due <= ? ORDER BY c.due LIMIT ?`, [...args, now, reviewLimit]);
     const fresh = await all<CardRow & { deck_name: string }>(`${base} AND c.state = 0 ORDER BY c.id LIMIT ?`, [...args, counts.newAvailable]);
-    // Spread new cards through the reviews rather than saving them all for the end.
-    rows = [];
-    const every = fresh.length ? Math.max(1, Math.floor(due.length / fresh.length)) : 0;
-    let f = 0;
-    due.forEach((c, i) => {
-      rows.push(c);
-      if (every && (i + 1) % every === 0 && f < fresh.length) rows.push(fresh[f++]);
-    });
-    rows.push(...fresh.slice(f));
+    rows = intervalMix(due, fresh);
   }
 
   return {
@@ -106,6 +98,7 @@ export const POST = route(async (request) => {
     ],
     "write"
   );
-  const updated = { ...card, ...Object.fromEntries(FSRS_FIELDS.map((f, i) => [f, fsrsValues(next)[i]])) } as CardRow;
-  return { due: next.due.toISOString(), state: next.state, previews: previews(updated, settings.retention) };
+  const fsrs = Object.fromEntries(FSRS_FIELDS.map((f, i) => [f, fsrsValues(next)[i]]));
+  const updated = { ...card, ...fsrs } as CardRow;
+  return { due: next.due.toISOString(), state: next.state, previews: previews(updated, settings.retention), prev_state: card.state, fsrs };
 });

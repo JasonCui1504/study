@@ -205,6 +205,9 @@ export default function MobileReview({
                 Choose which reminders →
               </Link>
             </div>
+            <Link href="/offline" className="mt-3 flex h-12 items-center justify-center rounded-xl border border-line text-base text-subtle active:bg-lift">
+              ↓ Decks for offline use
+            </Link>
             <button onClick={() => setOptions(false)} className="mt-4 h-12 w-full rounded-xl bg-lift text-base text-prose active:bg-line">
               Done
             </button>

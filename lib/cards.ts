@@ -101,6 +101,18 @@ export function previews(row: CardRow, retention: number, now = new Date()): Rec
   } as Record<Grade, string>;
 }
 
+/** Spreads new cards through the reviews rather than saving them all for the end. */
+export function intervalMix<T>(due: T[], fresh: T[]): T[] {
+  const rows: T[] = [];
+  const every = fresh.length ? Math.max(1, Math.floor(due.length / fresh.length)) : 0;
+  let f = 0;
+  due.forEach((c, i) => {
+    rows.push(c);
+    if (every && (i + 1) % every === 0 && f < fresh.length) rows.push(fresh[f++]);
+  });
+  return [...rows, ...fresh.slice(f)];
+}
+
 /** The cloze numbers used in a note, e.g. {{c1::…}} {{c2::…}} → [1, 2]. */
 export function clozeNumbers(text: string): number[] {
   const nums = new Set<number>();

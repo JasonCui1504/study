@@ -8,6 +8,7 @@ import { plain } from "../../../../lib/markup";
 import { topic } from "../../../../lib/outline";
 import { sectionColor } from "../../../../lib/sections";
 import CardEditor, { emptyDraft, type CardDraft } from "../../../components/CardEditor";
+import DownloadDeck from "../../../components/DownloadDeck";
 import AnkiImport from "../../../components/AnkiImport";
 import SectionSelect from "../../../components/SectionSelect";
 import { api, btnCls, errMsg, ghostCls, inputCls, labelCls, panelCls, quietBtnCls } from "../../../ui";
@@ -62,6 +63,7 @@ export default function DeckClient({ deck, cards, decks, now }: { deck: Deck; ca
             <Link href={`/review?deck=${deck.id}&mode=cram`} className={quietBtnCls}>
               Cram
             </Link>
+            <DownloadDeck deckId={deck.id} />
           </div>
         )}
         {!editDeck && deck.description && <p className="mt-1 text-sm text-faint">{deck.description}</p>}
