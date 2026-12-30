@@ -7,7 +7,9 @@ import { topic } from "../../../lib/outline";
 import { sectionColor, sectionShort } from "../../../lib/sections";
 import { niceDate } from "../../../lib/time";
 import Modal from "../../components/Modal";
+import QuickCard from "../../components/QuickCard";
 import SectionSelect from "../../components/SectionSelect";
+import { ShotPicker, Shots } from "../../components/Shots";
 import TopicSelect from "../../components/TopicSelect";
 import { api, btnCls, errMsg, ghostCls, inputCls, labelCls, panelCls, quietBtnCls } from "../../ui";
 
@@ -20,6 +22,7 @@ export type Mistake = {
   reason: string;
   question: string;
   takeaway: string;
+  images: string;
   card_id: number | null;
   exam_id: number | null;
   question_id: number | null;
@@ -43,7 +46,8 @@ export default function MistakesClient({
   initialExam: string;
 }) {
   const router = useRouter();
-  const [editing, setEditing] = useState<Partial<Mistake> | null>(null);
+  const [editing, setEditing] = useState<Mistake | null>(null);
+  const [adding, setAdding] = useState(false);
   const [carding, setCarding] = useState<Mistake | null>(null);
   const [section, setSection] = useState("");
   const [reason, setReason] = useState("");
@@ -85,12 +89,10 @@ export default function MistakesClient({
           <p className="text-sm text-faint">Every missed or guessed question: why you missed it and what to remember.</p>
         </div>
         <button
-          onClick={() =>
-            setEditing({ date: today, reason: "content", section, topic_id: topicId || null, exam_id: exam?.id ?? null, source: exam ? `${exam.name} ` : "" })
-          }
+          onClick={() => setAdding(true)}
           className={btnCls}
         >
-          + Log mistake
+          + Missed question
         </button>
       </div>
 
@@ -209,6 +211,7 @@ export default function MistakesClient({
                   </button>
                 </span>
               </div>
+              <Shots images={m.images} />
               {m.question && <p className="mt-2 whitespace-pre-wrap text-sm text-subtle">{m.question}</p>}
               {m.takeaway && <p className="mt-1.5 whitespace-pre-wrap text-sm text-prose">→ {m.takeaway}</p>}
             </li>
@@ -218,29 +221,36 @@ export default function MistakesClient({
       </ul>
 
       {editing && <MistakeForm mistake={editing} exams={exams} onClose={() => setEditing(null)} />}
-      {carding && <CardFromMistake mistake={carding} onClose={() => setCarding(null)} />}
+      {adding && (
+        <QuickCard
+          kind="missed"
+          initial={{ date: today, exam_id: exam?.id ?? null, ...(exam && { source: `${exam.name} ` }), ...(section && { section }), ...(topicId && topic(topicId) && { topic_id: topicId, section: topic(topicId)!.section }) }}
+          onClose={() => setAdding(false)}
+        />
+      )}
+      {carding && <QuickCard kind="missed" initial={{ ...carding, mistake_id: carding.id, fact: carding.takeaway }} onClose={() => setCarding(null)} />}
     </div>
   );
 }
 
-function MistakeForm({ mistake, exams, onClose }: { mistake: Partial<Mistake>; exams: ExamOption[]; onClose: () => void }) {
+function MistakeForm({ mistake, exams, onClose }: { mistake: Mistake; exams: ExamOption[]; onClose: () => void }) {
   const router = useRouter();
   const [f, setF] = useState({
-    date: mistake.date ?? "",
-    source: mistake.source ?? "",
-    section: mistake.section ?? "",
+    date: mistake.date,
+    source: mistake.source,
+    section: mistake.section,
     topic_id: mistake.topic_id ?? "",
-    reason: mistake.reason ?? "content",
-    question: mistake.question ?? "",
-    takeaway: mistake.takeaway ?? "",
+    reason: mistake.reason,
+    question: mistake.question,
+    takeaway: mistake.takeaway,
     exam_id: mistake.exam_id ? String(mistake.exam_id) : "",
+    images: mistake.images ? mistake.images.split(" ") : [],
   });
   const [error, setError] = useState("");
   async function save(e: React.FormEvent) {
     e.preventDefault();
     try {
-      if (mistake.id) await api(`mistakes/${mistake.id}`, "PATCH", f);
-      else await api("mistakes", "POST", f);
+      await api(`mistakes/${mistake.id}`, "PATCH", f);
       onClose();
       router.refresh();
     } catch (err) {
@@ -248,7 +258,7 @@ function MistakeForm({ mistake, exams, onClose }: { mistake: Partial<Mistake>; e
     }
   }
   return (
-    <Modal title={mistake.id ? "Edit mistake" : "Log a mistake"} onClose={onClose}>
+    <Modal title="Edit mistake" onClose={onClose}>
       <form onSubmit={save} className="space-y-3">
         <div className="grid grid-cols-2 gap-2">
           <input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} className={inputCls} />
@@ -273,6 +283,7 @@ function MistakeForm({ mistake, exams, onClose }: { mistake: Partial<Mistake>; e
             ))}
           </select>
         )}
+        <ShotPicker images={f.images} onChange={(images) => setF((x) => ({ ...x, images }))} />
         <label className="block">
           <span className={labelCls}>The question / what went wrong</span>
           <textarea value={f.question} onChange={(e) => setF({ ...f, question: e.target.value })} rows={3} className={`${inputCls} mt-1 w-full`} />
@@ -287,7 +298,6 @@ function MistakeForm({ mistake, exams, onClose }: { mistake: Partial<Mistake>; e
           <button type="button" onClick={onClose} className={quietBtnCls}>
             Cancel
           </button>
-          {mistake.id && (
             <button
               type="button"
               onClick={async () => {
@@ -300,47 +310,9 @@ function MistakeForm({ mistake, exams, onClose }: { mistake: Partial<Mistake>; e
             >
               Delete
             </button>
-          )}
         </div>
         <p className="text-[11px] text-faint">Tip: tag the topic. It shows on the Outline page next to that topic.</p>
       </form>
-    </Modal>
-  );
-}
-
-function CardFromMistake({ mistake, onClose }: { mistake: Mistake; onClose: () => void }) {
-  const router = useRouter();
-  const [front, setFront] = useState(mistake.question);
-  const [back, setBack] = useState(mistake.takeaway);
-  const [error, setError] = useState("");
-  return (
-    <Modal title="Make a flashcard" onClose={onClose}>
-      <div className="space-y-3">
-        <p className="text-xs text-faint">Goes into the “Mistakes” deck. Rephrase it as a question you can answer from memory.</p>
-        <textarea value={front} onChange={(e) => setFront(e.target.value)} rows={3} placeholder="Front" className={`${inputCls} w-full`} />
-        <textarea value={back} onChange={(e) => setBack(e.target.value)} rows={2} placeholder="Back" className={`${inputCls} w-full`} />
-        {error && <p className="text-sm text-red-400">{error}</p>}
-        <div className="flex gap-2">
-          <button
-            disabled={!front.trim()}
-            onClick={async () => {
-              try {
-                await api(`mistakes/${mistake.id}/card`, "POST", { front, back });
-                onClose();
-                router.refresh();
-              } catch (err) {
-                setError(errMsg(err));
-              }
-            }}
-            className={btnCls}
-          >
-            Add card
-          </button>
-          <button onClick={onClose} className={quietBtnCls}>
-            Cancel
-          </button>
-        </div>
-      </div>
     </Modal>
   );
 }

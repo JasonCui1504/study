@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import { render, renderCloze } from "../../lib/markup";
+import { STUBBORN } from "../../lib/stubborn";
 import { topic } from "../../lib/outline";
 import { SECTIONS } from "../../lib/sections";
+import RewriteCard from "../components/RewriteCard";
 import { PUSH_HELP, usePush } from "../components/usePush";
-import { GRADES, MODES, useReview, type Grade } from "../components/useReview";
+import { GRADES, MODES, useReview, type Grade, type QCard } from "../components/useReview";
 
 // Flashcard review laid out for a phone held in one hand: the card fills the
 // screen and scrolls on its own if it's long; tapping it shows the answer; the
@@ -24,6 +26,7 @@ export default function MobileReview({
 }) {
   const r = useReview(initial);
   const [options, setOptions] = useState(false);
+  const [rewriting, setRewriting] = useState<QCard | null>(null);
   const push = usePush();
   const { current, shown } = r;
 
@@ -95,6 +98,16 @@ export default function MobileReview({
                 {current.extra && <div className="card-body mt-3 text-[15px] text-faint" dangerouslySetInnerHTML={{ __html: render(current.extra) }} />}
               </div>
             )}
+            {shown && (
+              <div className="mt-6 text-center">
+                <button
+                  onClick={() => setRewriting(current)}
+                  className={`px-3 py-2 text-sm ${current.misses >= STUBBORN ? "rounded-lg border border-[#c98500]/60 text-prose" : "text-faint underline"}`}
+                >
+                  {current.misses >= STUBBORN ? `Missed ${current.misses}× — put it in my words` : "Rewrite in my words"}
+                </button>
+              </div>
+            )}
             {!shown && <p className="mt-8 text-center text-xs text-faint">Tap the card to show the answer</p>}
           </div>
         </div>
@@ -140,6 +153,17 @@ export default function MobileReview({
             </div>
           )}
         </div>
+      )}
+
+      {rewriting && (
+        <RewriteCard
+          card={rewriting}
+          onClose={() => setRewriting(null)}
+          onSaved={() => {
+            setRewriting(null);
+            r.drop();
+          }}
+        />
       )}
 
       {/* Deck / mode sheet */}
@@ -205,6 +229,9 @@ export default function MobileReview({
                 Choose which reminders →
               </Link>
             </div>
+            <Link href="/decks/mine?new=missed" className="mt-4 flex h-12 items-center justify-center rounded-xl border border-line text-base text-subtle active:bg-lift">
+              + Add a missed question
+            </Link>
             <Link href="/offline" className="mt-3 flex h-12 items-center justify-center rounded-xl border border-line text-base text-subtle active:bg-lift">
               ↓ Decks for offline use
             </Link>

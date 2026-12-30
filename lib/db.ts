@@ -284,6 +284,12 @@ const MIGRATIONS = [
   "CREATE INDEX IF NOT EXISTS cards_ext ON cards (ext_id)",
   // Your edits to a built-in schedule block: the built-in's key ("b:…"), one row per edited block.
   "ALTER TABLE block_templates ADD COLUMN builtin TEXT",
+  // Screenshots of a missed question: hashes in the media table, separated by spaces.
+  "ALTER TABLE mistakes ADD COLUMN images TEXT NOT NULL DEFAULT ''",
+  // Decks for cards you write yourself (lib/own-cards.ts).
+  "ALTER TABLE decks ADD COLUMN own INTEGER NOT NULL DEFAULT 0",
+  "UPDATE decks SET own = 1 WHERE own = 0 AND name = 'Mistakes'",
+  "CREATE INDEX IF NOT EXISTS reviews_card ON reviews (card_id)",
   // Reviews made offline: an id from the device, so syncing twice counts once.
   "ALTER TABLE reviews ADD COLUMN client_id TEXT",
   "CREATE UNIQUE INDEX IF NOT EXISTS reviews_client ON reviews (client_id)",

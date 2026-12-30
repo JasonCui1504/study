@@ -2,13 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { MISTAKE_REASONS } from "../../../../lib/mistake-reasons";
 import { plain, render } from "../../../../lib/markup";
 import { topic } from "../../../../lib/outline";
 import { sectionShort } from "../../../../lib/sections";
-import Modal from "../../../components/Modal";
+import QuickCard from "../../../components/QuickCard";
 import { LETTERS } from "../../../components/QuestionEditor";
-import { api, btnCls, errMsg, ghostCls, inputCls, labelCls, quietBtnCls } from "../../../ui";
+import { api, btnCls, errMsg, ghostCls, quietBtnCls } from "../../../ui";
 
 type Q = {
   id: number;
@@ -255,7 +254,7 @@ export default function RunClient({ params, today }: { params: Record<string, st
               <span className="text-xs text-[#7fd49a]">✓ in mistake log</span>
             ) : (
               <button onClick={() => setLogging(true)} className={quietBtnCls}>
-                Log as mistake
+                Log it & make a card
               </button>
             )}
           </>
@@ -264,61 +263,21 @@ export default function RunClient({ params, today }: { params: Record<string, st
       </div>
 
       {logging && (
-        <LogMistake
-          q={q}
-          chosen={chosen}
-          correct={!!result?.correct}
-          today={today}
-          onClose={(ok) => {
-            setLogging(false);
-            if (ok) setLogged(new Set(logged).add(q.id));
+        <QuickCard
+          kind="missed"
+          initial={{
+            date: today,
+            source: q.source,
+            section: q.section,
+            topic_id: q.topic_id,
+            question_id: q.id,
+            reason: result?.correct ? "guess" : "content",
+            question: `${plain(q.stem)}${chosen != null && q.answer != null ? `\nPicked ${LETTERS[chosen]}; answer ${LETTERS[q.answer]}: ${plain(q.choices[q.answer] ?? "")}` : ""}`,
           }}
+          onClose={() => setLogging(false)}
+          onSaved={() => setLogged((l) => new Set(l).add(q.id))}
         />
       )}
     </div>
-  );
-}
-
-function LogMistake({ q, chosen, correct, today, onClose }: { q: Q; chosen: number | null; correct: boolean; today: string; onClose: (saved: boolean) => void }) {
-  const pickLine =
-    chosen != null && q.answer != null ? `\nPicked ${LETTERS[chosen]}; answer ${LETTERS[q.answer]}: ${plain(q.choices[q.answer] ?? "")}` : "";
-  const [f, setF] = useState({ reason: correct ? "guess" : "content", takeaway: "", question: `${plain(q.stem)}${pickLine}` });
-  const [error, setError] = useState("");
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
-    try {
-      await api("mistakes", "POST", { date: today, source: q.source, section: q.section, topic_id: q.topic_id, question_id: q.id, ...f });
-      onClose(true);
-    } catch (err) {
-      setError(errMsg(err));
-    }
-  }
-  return (
-    <Modal title="Log as mistake" onClose={() => onClose(false)}>
-      <form onSubmit={save} className="space-y-3">
-        <select value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} className={`${inputCls} w-full`}>
-          {MISTAKE_REASONS.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.label}
-            </option>
-          ))}
-        </select>
-        <label className="block">
-          <span className={labelCls}>The question</span>
-          <textarea value={f.question} onChange={(e) => setF({ ...f, question: e.target.value })} rows={3} className={`${inputCls} mt-1 w-full`} />
-        </label>
-        <label className="block">
-          <span className={labelCls}>Takeaway: what to remember next time</span>
-          <textarea autoFocus value={f.takeaway} onChange={(e) => setF({ ...f, takeaway: e.target.value })} rows={2} className={`${inputCls} mt-1 w-full`} />
-        </label>
-        {error && <p className="text-sm text-red-400">{error}</p>}
-        <div className="flex gap-2">
-          <button className={btnCls}>Save</button>
-          <button type="button" onClick={() => onClose(false)} className={quietBtnCls}>
-            Cancel
-          </button>
-        </div>
-      </form>
-    </Modal>
   );
 }

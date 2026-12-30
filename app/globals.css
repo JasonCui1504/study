@@ -82,6 +82,7 @@ body {
   max-height: 320px;
   margin: 8px auto;
   border-radius: 4px;
+  cursor: zoom-in; /* app/components/ImageZoom.tsx */
   background: #fff; /* see-through diagrams are drawn for white paper */
 }
 .card-body sup, .card-body sub { font-size: 0.7em; }

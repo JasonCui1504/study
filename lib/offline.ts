@@ -9,13 +9,14 @@ import { localDate } from "./time";
 //   Cache "study-media": the cards' images. Cache "study-shell": the /offline
 //     page itself. public/sw.js serves both when there's no connection.
 
-export type OfflineDeck = { id: number; name: string; section: string; cards: number; images: number; missing: number; at: number };
+export type OfflineDeck = { id: number; name: string; section: string; own: number; cards: number; images: number; missing: number; at: number };
 type Limits = { new_per_day: number; max_reviews: number; retention: number };
 /** Cards introduced and reviewed today, so the daily limits hold offline too. */
 type Day = { date: string; fresh: number; old: number };
 type Fsrs = Pick<CardRow, (typeof FSRS_FIELDS)[number]>;
 type Pending = { uid: string; card_id: number; rating: Grade; at: string; duration_ms: number; prev: Fsrs };
 export type ServerDeck = { id: number; name: string; section: string; total: number };
+type DeckInfo = Omit<ServerDeck, "total"> & { own: number };
 type Overview = { decks: ServerDeck[]; limits: Limits; day: Day };
 
 export const MEDIA_CACHE = "study-media";
@@ -175,9 +176,9 @@ const imagesOf = (cards: CardRow[]) => [...new Set(cards.flatMap((c) => mediaHas
 /** Fetches a deck and its images, then swaps it in whole. */
 async function fetchDeck(deckId: number, onProgress?: (done: number, total: number) => void) {
   const cards: CardRow[] = [];
-  let deck: Omit<ServerDeck, "total">;
+  let deck: DeckInfo;
   for (let after = 0; ; after = cards[cards.length - 1].id) {
-    const page = await call<{ deck: Omit<ServerDeck, "total">; cards: CardRow[]; more: boolean }>(`offline?deck=${deckId}&after=${after}`);
+    const page = await call<{ deck: DeckInfo; cards: CardRow[]; more: boolean }>(`offline?deck=${deckId}&after=${after}`);
     deck = page.deck;
     cards.push(...page.cards);
     if (!page.more) break;
@@ -194,7 +195,7 @@ async function fetchDeck(deckId: number, onProgress?: (done: number, total: numb
       const mine = keep.get(c.id);
       s("cards").put(mine ? { ...c, ...fields(mine) } : c);
     }
-    s("decks").put({ id: deck.id, name: deck.name, section: deck.section, cards: cards.length, images: images.length, missing, at: Date.now() } satisfies OfflineDeck);
+    s("decks").put({ id: deck.id, name: deck.name, section: deck.section, own: deck.own, cards: cards.length, images: images.length, missing, at: Date.now() } satisfies OfflineDeck);
   });
 }
 
@@ -317,6 +318,7 @@ const toQueue = (c: CardRow, names: Map<number, string>, retention: number) => (
   deck_name: names.get(c.deck_id) ?? "",
   state: c.state,
   flagged: c.flagged,
+  misses: c.lapses,
   previews: previews(c, retention),
 });
 
@@ -332,6 +334,7 @@ export async function offlineQueue(mode: string, deck: string) {
     return { decks: d, cards: c, limits: l ?? DEFAULT_LIMITS, day: t };
   });
   const names = new Map(decks.map((d) => [d.id, d.name]));
+  const own = new Set(decks.filter((d) => d.own).map((d) => d.id));
   let rows: CardRow[];
   if (mode === "cram") {
     rows = cards
@@ -353,7 +356,7 @@ export async function offlineQueue(mode: string, deck: string) {
       .slice(0, Math.max(0, limits.max_reviews - done.old));
     const fresh = cards
       .filter((c) => c.state === 0)
-      .sort((a, b) => a.id - b.id)
+      .sort((a, b) => Number(own.has(b.deck_id)) - Number(own.has(a.deck_id)) || a.id - b.id)
       .slice(0, Math.max(0, limits.new_per_day - done.fresh));
     rows = intervalMix(due, fresh);
   }

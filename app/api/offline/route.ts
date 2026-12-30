@@ -14,7 +14,7 @@ export const GET = route(async (request) => {
   const q = request.nextUrl.searchParams;
   if (q.has("deck")) {
     const deckId = id(q.get("deck"));
-    const deck = await one<{ id: number; name: string; section: string }>("SELECT id, name, section FROM decks WHERE id = ?", [deckId]);
+    const deck = await one<{ id: number; name: string; section: string; own: number }>("SELECT id, name, section, own FROM decks WHERE id = ?", [deckId]);
     if (!deck) throw new HttpError(404, "Deck not found");
     const cards = await all<CardRow>("SELECT * FROM cards WHERE deck_id = ? AND suspended = 0 AND id > ? ORDER BY id LIMIT ?", [deckId, int(q.get("after"), 0)!, PAGE]);
     return Response.json({ deck, cards, more: cards.length === PAGE }, { headers: { "Cache-Control": "no-store" } });

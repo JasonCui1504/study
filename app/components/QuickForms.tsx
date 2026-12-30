@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { MISTAKE_REASONS } from "../../lib/mistake-reasons";
 import { api, btnCls, errMsg, inputCls, labelCls, quietBtnCls } from "../ui";
 import Modal from "./Modal";
 import SectionSelect from "./SectionSelect";
@@ -154,55 +153,6 @@ export function CarsForm({ onClose }: { onClose: () => void }) {
           </label>
         </div>
         <Footer {...s} label="Log passage" onClose={onClose} />
-      </form>
-    </Modal>
-  );
-}
-
-export function MistakeForm({ onClose }: { onClose: () => void }) {
-  const s = useSubmit(onClose);
-  const [f, setF] = useState({ source: "UWorld", section: "", topic_id: "", reason: "content", question: "", takeaway: "" });
-  return (
-    <Modal title="Log a mistake" onClose={onClose}>
-      <form
-        className="space-y-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          s.submit(
-            () => api("mistakes", "POST", { ...f, date: localToday() }),
-            () => setF({ ...f, question: "", takeaway: "" })
-          );
-        }}
-      >
-        <div className="grid grid-cols-2 gap-2">
-          <label>
-            <span className={labelCls}>Source</span>
-            <input value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })} className={`${inputCls} mt-1 w-full`} />
-          </label>
-          <label>
-            <span className={labelCls}>Why</span>
-            <select value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} className={`${inputCls} mt-1 w-full`}>
-              {MISTAKE_REASONS.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <SectionSelect value={f.section} onChange={(v) => setF({ ...f, section: v, topic_id: "" })} emptyLabel="Section…" className="w-full" />
-          <TopicSelect value={f.topic_id} onChange={(v) => setF({ ...f, topic_id: v })} section={f.section || undefined} className="w-full" placeholder="Topic…" />
-        </div>
-        <label className="block">
-          <span className={labelCls}>The question (what was asked)</span>
-          <textarea value={f.question} onChange={(e) => setF({ ...f, question: e.target.value })} rows={2} className={`${inputCls} mt-1 w-full`} autoFocus />
-        </label>
-        <label className="block">
-          <span className={labelCls}>Takeaway (what to remember)</span>
-          <textarea value={f.takeaway} onChange={(e) => setF({ ...f, takeaway: e.target.value })} rows={2} className={`${inputCls} mt-1 w-full`} />
-        </label>
-        <Footer {...s} label="Log mistake" onClose={onClose} />
       </form>
     </Modal>
   );

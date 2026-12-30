@@ -10,11 +10,12 @@ import { api, errMsg } from "../ui";
 import AddCardDialog from "./AddCardDialog";
 import { useAppConfig } from "./AppConfig";
 import { CheckinDialog } from "./CheckinForm";
-import { CarsForm, localToday, MistakeForm, PracticeSetForm } from "./QuickForms";
+import { CarsForm, localToday, PracticeSetForm } from "./QuickForms";
+import QuickCard from "./QuickCard";
 import { startSession } from "./StudySession";
 
 type Cmd = { id: string; label: string; hint?: string; group: string; run: () => void; keywords?: string };
-type Form = "set" | "cars" | "mistake" | "card" | "checkin" | null;
+type Form = "set" | "cars" | "mistake" | "weak" | "card" | "checkin" | null;
 
 /**
  * ⌘K / Ctrl+K: jump to any page, topic or reference sheet, start or end the
@@ -54,7 +55,8 @@ export default function CommandPalette({ sessionOpen }: { sessionOpen: boolean }
         )}
       {form === "set" && <PracticeSetForm onClose={close} />}
       {form === "cars" && <CarsForm onClose={close} />}
-      {form === "mistake" && <MistakeForm onClose={close} />}
+      {form === "mistake" && <QuickCard kind="missed" onClose={close} />}
+      {form === "weak" && <QuickCard kind="weak" onClose={close} />}
       {form === "card" && <AddCardDialog onClose={close} />}
       {form === "checkin" && <CheckinLoader onClose={close} />}
     </>
@@ -94,7 +96,8 @@ function Palette({
     add(f.timer && sessionOpen, { id: "end", group: "Actions", label: "End study session", run: () => window.dispatchEvent(new Event("study:end")) });
     add(f.practice, { id: "set", group: "Log", label: "Log a question set", keywords: "uworld practice questions", run: () => setForm("set") });
     add(f.cars, { id: "cars", group: "Log", label: "Log a CARS passage", run: () => setForm("cars") });
-    add(f.mistakes, { id: "mistake", group: "Log", label: "Log a mistake", keywords: "wrong missed", run: () => setForm("mistake") });
+    add(f.mistakes, { id: "mistake", group: "Log", label: "Add a missed question", keywords: "log a mistake wrong screenshot card", run: () => setForm("mistake") });
+    add(f.flashcards, { id: "weak", group: "Log", label: "Add a weak-spot card", keywords: "concept own words flashcard", run: () => setForm("weak") });
     add(f.flashcards, { id: "card", group: "Log", label: "Add a flashcard", keywords: "card anki", run: () => setForm("card") });
     add(f.checkin, { id: "checkin", group: "Log", label: "Daily check-in", keywords: "sleep energy stress", run: () => setForm("checkin") });
     // Pages
@@ -104,6 +107,7 @@ function Palette({
       [f.today, "Wrap up the day", "/today/wrap", "evening end of day leftovers tomorrow check-in"],
       [f.flashcards, "Review flashcards", "/review", "cards"],
       [f.flashcards, "Decks", "/decks"],
+      [f.flashcards, "My cards", "/decks/mine", "own weak spots failing leeches missed"],
       [f.practice, "Question log", "/practice"],
       [f.qbank, "Question bank", "/practice/questions"],
       [f.cars, "CARS log", "/practice/cars"],

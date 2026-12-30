@@ -1,5 +1,6 @@
 import { one, run } from "../../../../lib/db";
 import { clozeNumbers, newCardValues, FSRS_FIELDS, type CardRow } from "../../../../lib/cards";
+import { deleteCard } from "../../../../lib/media-store";
 import { topic } from "../../../../lib/outline";
 import { bad, body, HttpError, id, route, str } from "../../../../lib/route";
 
@@ -36,6 +37,6 @@ export const PATCH = route<{ id: string }>(async (request, p) => {
 });
 
 export const DELETE = route<{ id: string }>(async (_request, p) => {
-  await run("DELETE FROM cards WHERE id = ?", [id(p.id)]);
+  await deleteCard(id(p.id));
   return { ok: true };
 });

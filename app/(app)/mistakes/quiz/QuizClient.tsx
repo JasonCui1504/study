@@ -7,6 +7,7 @@ import { topic } from "../../../../lib/outline";
 import { INTERVALS, type QuizItem } from "../../../../lib/requiz-schedule";
 import { sectionColor, sectionShort } from "../../../../lib/sections";
 import { niceDate } from "../../../../lib/time";
+import { Shots } from "../../../components/Shots";
 import { api, btnCls, errMsg, labelCls, panelCls, quietBtnCls } from "../../../ui";
 
 const LETTERS = "ABCDEFGHIJ";
@@ -83,6 +84,7 @@ export default function QuizClient({ items }: { items: QuizItem[] }) {
             </span>
           </div>
           {m.passage && <p className="mb-3 max-h-60 overflow-y-auto whitespace-pre-wrap rounded bg-lift p-3 text-sm text-subtle">{m.passage}</p>}
+          <Shots images={m.images} />
           <p className="whitespace-pre-wrap text-prose">{m.stem || m.question}</p>
           {choices.length > 0 && (
             <ul className="mt-3 space-y-1.5">

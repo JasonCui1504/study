@@ -78,6 +78,11 @@ dashboard and ⌘K palette and sends its pages to Settings; no data is deleted).
   in the database (`media` table, served from `/api/media/<hash>`, `lib/anki-media.ts`); audio isn't imported.
   Re-importing skips notes already here (`cards.ext_id`), but adds images to ones that lack them. Four starter decks
   (amino acids, physics/gen-chem equations, biochem, psych/soc) are seeded on first run.
+- **My cards (`/decks/mine`).** Your own cards on top of pre-made decks. **Missed question**: paste, drop or photograph a
+  screenshot (or paste the text), write one fact and tap the words to hide; it lands in the mistake log and the
+  "Mistakes" deck, with the screenshot under the answer. **Weak spot**: just the fact, into "Weak spots". Cards missed
+  4+ times are listed (and flagged during review) with **In my words**: your version replaces the original, which is
+  suspended. Own decks' new cards are studied before pre-made ones (`decks.own`, `lib/own-cards.ts`, `/api/capture`).
 - **Offline decks (`/offline`).** Download decks to a phone or computer (here, or the Download button on a deck) and
   study them without internet; Remove deletes only that device's copy. Cards and unsent grades sit in IndexedDB, images
   and the page itself in the browser's cache, served by `public/sw.js` (`lib/offline.ts`). With no connection, any page

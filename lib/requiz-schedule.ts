@@ -16,6 +16,7 @@ export type QuizItem = {
   topic_id: string | null;
   reason: string;
   question: string;
+  images: string;
   takeaway: string;
   quiz_step: number;
   stem: string | null;
