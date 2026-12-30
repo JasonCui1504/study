@@ -28,7 +28,8 @@ export const POST = route(async (request) => {
   let cardId: number | null = null;
   if (front) {
     const question = f?.question.slice(0, 1500) ?? "";
-    const extra = images.length ? images.map(mediaMarkup).join("\n") : question;
+    // A figure from the question bank needs its question; a screenshot already shows it.
+    const extra = [...images.map(mediaMarkup), ...(question && (!images.length || f?.question_id) ? [question] : [])].join("\n");
     [cardId] = await addCards(await ownDeck(missed ? "missed" : "weak"), [
       { front, back, extra, topic_id: str(b.topic_id) || null, tags: missed ? "mistake" : "weak-spot" },
     ]);

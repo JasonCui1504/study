@@ -140,7 +140,7 @@ export default async function TopicPage({ params }: { params: Promise<{ id: stri
             <ul className="divide-y divide-line text-sm">
               {questions.map((q) => (
                 <li key={q.id} className="flex gap-2 py-1.5">
-                  <span className="min-w-0 flex-1 truncate text-subtle">{q.stem}</span>
+                  <span className="min-w-0 flex-1 truncate text-subtle">{plain(q.stem)}</span>
                   <span className="shrink-0 text-[11px] tabular-nums text-faint">{Number(q.tries) ? `${q.right}/${q.tries}` : "new"}</span>
                 </li>
               ))}

@@ -3,13 +3,21 @@ import { mediaHashes } from "./media";
 
 const TEXT = "front || char(10) || back || char(10) || extra";
 
-/** Images still used by a card or a logged mistake. */
+const QUESTION_TEXT = "passage || char(10) || stem || char(10) || choices || char(10) || explanation";
+
+/** Pictures in a bank question. */
+export async function questionMedia(id: number): Promise<string[]> {
+  return mediaHashes((await all<{ t: string }>(`SELECT ${QUESTION_TEXT} AS t FROM questions WHERE id = ?`, [id]))[0]?.t ?? "");
+}
+
+/** Images still used by a card, a logged mistake or a bank question. */
 async function usedMedia(): Promise<Set<string>> {
-  const [cards, mistakes] = await Promise.all([
+  const [cards, mistakes, questions] = await Promise.all([
     all<{ t: string }>(`SELECT ${TEXT} AS t FROM cards WHERE front LIKE '%/api/media/%' OR back LIKE '%/api/media/%' OR extra LIKE '%/api/media/%'`),
     all<{ images: string }>("SELECT images FROM mistakes WHERE images != ''"),
+    all<{ t: string }>(`SELECT ${QUESTION_TEXT} AS t FROM questions WHERE ${QUESTION_TEXT} LIKE '%/api/media/%'`),
   ]);
-  return new Set([...cards.flatMap((c) => mediaHashes(c.t)), ...mistakes.flatMap((m) => m.images.split(" "))]);
+  return new Set([...cards.flatMap((c) => mediaHashes(c.t)), ...mistakes.flatMap((m) => m.images.split(" ")), ...questions.flatMap((q) => mediaHashes(q.t))]);
 }
 
 /** Deletes those of the given images that nothing uses any more. */

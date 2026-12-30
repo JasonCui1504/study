@@ -74,7 +74,8 @@ async function shrink(bytes: Uint8Array): Promise<Blob | null> {
   return usable;
 }
 
-async function send(path: string, init: RequestInit): Promise<Response> {
+/** fetch with retries; signs in again when the login has run out. */
+export async function send(path: string, init: RequestInit, failed = "Couldn't upload the images. Check your connection and try again."): Promise<Response> {
   for (let attempt = 0; ; attempt++) {
     const res = await fetch(path, init).catch(() => null);
     if (res?.ok) return res;
@@ -84,7 +85,7 @@ async function send(path: string, init: RequestInit): Promise<Response> {
     }
     if (attempt >= 2 || (res && res.status < 500 && res.status !== 429)) {
       const data = await res?.json().catch(() => null);
-      throw new Error(data?.error ?? "Couldn't upload the images. Check your connection and try again.");
+      throw new Error(data?.error ?? failed);
     }
     await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
   }

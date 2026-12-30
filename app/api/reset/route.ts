@@ -15,6 +15,6 @@ export const POST = route(async (request) => {
     parts.flatMap((p) => p.sql.map((sql) => ({ sql, args: [] }))),
     "write"
   );
-  if (want.has("cards") || want.has("mistakes")) await dropAllUnused();
+  if (["cards", "mistakes", "practice"].some((p) => want.has(p))) await dropAllUnused();
   return { cleared: parts.map((p) => p.id) };
 });

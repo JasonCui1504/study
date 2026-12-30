@@ -6,9 +6,11 @@ A personal MCAT study tool built with the same stack and look as the photography
 ## Features
 
 **Settings → Backup** downloads everything (schedule, cards and review history, sessions, practice, exams, mistakes,
-notes, check-ins, settings) as one JSON file. The browser fetches each table 500 rows at a time from `/api/backup` and
-builds the file itself, so big collections don't hit the host's response-size limit; logins, push keys and card
-images are left out (`lib/backup.ts`).
+notes, check-ins, settings and pictures) as one `.zip`. The browser fetches each table 500 rows at a time from
+`/api/backup` and builds the file itself, so big collections don't hit the host's response-size limit; logins and push
+keys are left out (`lib/backup.ts`, `lib/backup-file.ts`). **Restore a backup** shows what would change, downloads a copy
+of the current data, then replaces it with the file's (older `.json` backups work too). Data is uploaded to
+`restore_pages` first and swapped in as one transaction (`/api/restore`), so an interrupted restore changes nothing.
 
 **Settings → Storage & limits** (`/settings/storage`, `lib/storage.ts`) shows the database's size against Turso's free
 5 GB, what's using it, and the Vercel Hobby limits. To add the Turso account's rows read and written this month, create a
@@ -99,7 +101,8 @@ dashboard and ⌘K palette and sends its pages to Settings; no data is deleted).
   - *Question bank*: bring in questions from online. Fetch a public page by URL, or paste what you copied (needed for
     sites behind a login). The importer finds numbered questions, lettered choices (also all on one line), answers
     (`Answer: B`, `*B.`, `✓`, or an answer key at the end), explanations and `Passage I` groups; CSV/TSV and JSON work
-    too. You check and fix each question in an editor before saving. Practise new, missed or shuffled questions;
+    too. You check and fix each question in an editor before saving. Passages, questions, choices and explanations take
+    pictures: paste, drop or choose one (`app/components/PictureText.tsx`). Practise new, missed or shuffled questions;
     answers are recorded, and any miss can go to the mistake log in one click.
   - *CARS*: one entry per passage with time (min:sec) and score; average time vs. the 10-minute target, accuracy by
     discipline and over time.
