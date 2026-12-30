@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FEATURES, featureLabel, type FeatureId } from "../../../lib/features";
@@ -389,6 +390,16 @@ export default function SettingsClient({
       <NotificationsPanel initial={settings.notify} notifyUrl={notifyUrl} checkinOn={s.features.checkin} />
 
       <p className="text-xs text-faint">Time zone: {s.time_zone} (follows this browser)</p>
+
+      <section className={`${panelCls} flex flex-wrap items-center justify-between gap-3`}>
+        <div>
+          <h2 className="text-sm font-medium text-prose">Storage &amp; limits</h2>
+          <p className="text-sm text-faint">How much space your cards and images use, and how close you are to the free plans&apos; limits.</p>
+        </div>
+        <Link href="/settings/storage" className={quietBtnCls}>
+          View storage
+        </Link>
+      </section>
 
       <BackupPanel />
 

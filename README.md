@@ -10,6 +10,11 @@ notes, check-ins, settings) as one JSON file. The browser fetches each table 500
 builds the file itself, so big collections don't hit the host's response-size limit; logins, push keys and card
 images are left out (`lib/backup.ts`).
 
+**Settings → Storage & limits** (`/settings/storage`, `lib/storage.ts`) shows the database's size against Turso's free
+5 GB, what's using it, and the Vercel Hobby limits. To add the Turso account's rows read and written this month, create a
+token with `turso auth api-tokens mint study-usage` and set it as `TURSO_API_TOKEN` in Vercel, with your account's slug
+(`turso org list`) as `TURSO_ORG`, then redeploy.
+
 **Settings → Start fresh** clears the areas you pick (plan, blocks, cards, sessions, practice, exams, mistakes,
 books, outline ratings, check-ins, settings); your login and time zone stay. Type "clear" to confirm.
 
