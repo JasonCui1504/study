@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { STUDY_COOKIE, verifySessionToken } from "../../lib/auth";
+import ImageZoom from "../components/ImageZoom";
 import OfflineSync from "../components/OfflineSync";
 import { gate } from "../../lib/gate";
 
@@ -30,6 +31,7 @@ export default async function PhoneLayout({ children }: { children: React.ReactN
     <div className="phone-shell">
       {children}
       <OfflineSync />
+      <ImageZoom />
     </div>
   );
 }

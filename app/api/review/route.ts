@@ -5,7 +5,10 @@ import { cardCounts, today } from "../../../lib/queries";
 import { bad, body, HttpError, id, int, route } from "../../../lib/route";
 import { TOPICS } from "../../../lib/outline";
 import { SECTION_IDS } from "../../../lib/sections";
+import { MISSES } from "../../../lib/own-cards";
 import { getSettings } from "../../../lib/settings";
+
+type Row = CardRow & { deck_name: string; misses: number };
 
 // GET: a batch of cards to study. Modes:
 //   due        – cards due now, then today's new cards (the normal daily review)
@@ -37,9 +40,9 @@ export const GET = route(async (request) => {
     where.push("(c.topic_id = ? OR c.topic_id LIKE ?)");
     args.push(topic, `${topic}.%`);
   }
-  const base = `SELECT c.*, d.name AS deck_name FROM cards c JOIN decks d ON d.id = c.deck_id WHERE ${where.join(" AND ")}`;
+  const base = `SELECT c.*, d.name AS deck_name, ${MISSES} AS misses FROM cards c JOIN decks d ON d.id = c.deck_id WHERE ${where.join(" AND ")}`;
   const now = new Date().toISOString();
-  let rows: (CardRow & { deck_name: string })[];
+  let rows: Row[];
 
   if (mode === "cram") {
     rows = await all(`${base} ORDER BY RANDOM() LIMIT ?`, [...args, Math.min(200, int(q.get("limit"), 50)!)]);
@@ -53,8 +56,9 @@ export const GET = route(async (request) => {
     const counts = await cardCounts(settings);
     const reviewedOld = await one<{ n: number }>("SELECT COUNT(*) AS n FROM reviews WHERE prev_state != 0 AND local_date = ?", [today(settings)]);
     const reviewLimit = Math.max(0, settings.max_reviews - Number(reviewedOld?.n ?? 0));
-    const due = await all<CardRow & { deck_name: string }>(`${base} AND c.state != 0 AND c.due <= ? ORDER BY c.due LIMIT ?`, [...args, now, reviewLimit]);
-    const fresh = await all<CardRow & { deck_name: string }>(`${base} AND c.state = 0 ORDER BY c.id LIMIT ?`, [...args, counts.newAvailable]);
+    const due = await all<Row>(`${base} AND c.state != 0 AND c.due <= ? ORDER BY c.due LIMIT ?`, [...args, now, reviewLimit]);
+    // Cards you wrote yourself come before pre-made new ones.
+    const fresh = await all<Row>(`${base} AND c.state = 0 ORDER BY d.own DESC, c.id LIMIT ?`, [...args, counts.newAvailable]);
     rows = intervalMix(due, fresh);
   }
 
@@ -71,6 +75,7 @@ export const GET = route(async (request) => {
       deck_name: c.deck_name,
       state: c.state,
       flagged: c.flagged,
+      misses: Number(c.misses),
       previews: previews(c, settings.retention),
     })),
   };

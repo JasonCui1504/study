@@ -21,6 +21,8 @@ export type QCard = {
   deck_name: string;
   state: number;
   flagged: number;
+  /** Times it has been failed so far. */
+  misses: number;
   previews: Record<1 | 2 | 3 | 4, string>;
 };
 
@@ -142,7 +144,7 @@ export function useReview(initial: Filters, source: ReviewSource = SERVER) {
       } else {
         const res = await source.grade(current.id, r, Date.now() - startedAt.current);
         const due = Date.parse(res.due);
-        if (due - Date.now() < RELEARN_WINDOW_MS) l = [...l, { card: { ...current, previews: res.previews, state: 1 }, due }];
+        if (due - Date.now() < RELEARN_WINDOW_MS) l = [...l, { card: { ...current, previews: res.previews, state: 1, misses: current.misses + (r === 1 ? 1 : 0) }, due }];
       }
       setHistory((h) => [...h, current]);
       setDone((d) => d + 1);
@@ -186,6 +188,17 @@ export function useReview(initial: Filters, source: ReviewSource = SERVER) {
     }
   }
 
+  /** Moves on without grading, dropping this card from the session (it was replaced). */
+  function drop() {
+    if (!current) return;
+    const same = current.id;
+    setHistory((h) => h.filter((c) => c.id !== same));
+    advance(
+      queue.filter((c) => c.id !== same),
+      learning.filter((l) => l.card.id !== same)
+    );
+  }
+
   return {
     mode,
     deck,
@@ -205,5 +218,6 @@ export function useReview(initial: Filters, source: ReviewSource = SERVER) {
     grade,
     undo,
     toggle,
+    drop,
   };
 }

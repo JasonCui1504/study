@@ -2,8 +2,8 @@ import type { AnkiImage, AnkiNote } from "./anki";
 import { readAnkiImages } from "./anki";
 import { MEDIA_MAX, MEDIA_TYPES, mediaMarkup } from "./media";
 
-// Browser side of importing card images: take them out of the package a few at a
-// time, shrink the big ones, and upload those the server doesn't have yet.
+// Browser side of card images: shrink and upload a screenshot, or, for an Anki
+// import, take them out of the package a few at a time, shrink the big ones, and upload those the server doesn't have yet.
 
 const BATCH = 24;
 const PARALLEL = 4;
@@ -84,10 +84,20 @@ async function send(path: string, init: RequestInit): Promise<Response> {
     }
     if (attempt >= 2 || (res && res.status < 500 && res.status !== 429)) {
       const data = await res?.json().catch(() => null);
-      throw new Error(data?.error ?? "Couldn't upload the images. Check your connection and import again; it picks up where it left off.");
+      throw new Error(data?.error ?? "Couldn't upload the images. Check your connection and try again.");
     }
     await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
   }
+}
+
+/** Uploads one picture (a screenshot, say) and returns its stored hash. */
+export async function uploadImage(file: Blob): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const hash = await hashOf(bytes);
+  const blob = await shrink(bytes);
+  if (!blob) throw new Error("That picture couldn't be read. Try a PNG or JPEG.");
+  await send(`/api/media/${hash}`, { method: "PUT", headers: { "Content-Type": blob.type }, body: blob });
+  return hash;
 }
 
 /** Uploads the package's images; returns image index → stored hash (unreadable images are left out). */

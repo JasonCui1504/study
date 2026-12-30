@@ -1,4 +1,5 @@
 import { getDb } from "../../../lib/db";
+import { dropAllUnused } from "../../../lib/media-store";
 import { RESET_PARTS, RESET_WORD } from "../../../lib/reset";
 import { bad, body, route, str } from "../../../lib/route";
 
@@ -14,5 +15,6 @@ export const POST = route(async (request) => {
     parts.flatMap((p) => p.sql.map((sql) => ({ sql, args: [] }))),
     "write"
   );
+  if (want.has("cards") || want.has("mistakes")) await dropAllUnused();
   return { cleared: parts.map((p) => p.id) };
 });

@@ -1,14 +1,16 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { render, renderCloze } from "../../../lib/markup";
+import { STUBBORN } from "../../../lib/stubborn";
 import { topic } from "../../../lib/outline";
+import RewriteCard from "../../components/RewriteCard";
 import SectionSelect from "../../components/SectionSelect";
 import { startSession } from "../../components/StudySession";
 import FlashcardTabs from "../../components/FlashcardTabs";
-import { GRADES, MODES, useReview, type Grade } from "../../components/useReview";
-import { inputCls, labelCls, quietBtnCls } from "../../ui";
+import { GRADES, MODES, useReview, type Grade, type QCard } from "../../components/useReview";
+import { ghostCls, inputCls, labelCls, quietBtnCls } from "../../ui";
 
 export default function ReviewClient({
   decks,
@@ -20,13 +22,15 @@ export default function ReviewClient({
   initial: { mode: string; deck: string; section: string; topic: string };
 }) {
   const router = useRouter();
-  const { mode, deck, section, setMode, setDeck, setSection, current, shown, setShown, loading, busy, done, error, canUndo, remaining, grade, undo, toggle } =
+  const { mode, deck, section, setMode, setDeck, setSection, current, shown, setShown, loading, busy, done, error, canUndo, remaining, grade, undo, toggle, drop } =
     useReview(initial);
+
+  const [rewriting, setRewriting] = useState<QCard | null>(null);
 
   // Keyboard: space/enter shows the answer, 1–4 grade, z undoes.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest("input, textarea, select")) return;
+      if (rewriting || (e.target as HTMLElement).closest("input, textarea, select, [role=dialog]")) return;
       if ((e.key === " " || e.key === "Enter") && current && !shown) {
         e.preventDefault();
         setShown(true);
@@ -164,10 +168,27 @@ export default function ReviewClient({
                 </button>
               ))}
             </div>
+            {shown && (
+              <div className="text-center">
+                <button onClick={() => setRewriting(current)} className={current.misses >= STUBBORN ? "rounded border border-[#c98500]/60 px-3 py-1.5 text-sm text-prose hover:bg-[#c98500]/15" : ghostCls}>
+                  {current.misses >= STUBBORN ? `Missed ${current.misses}× — put it in my words` : "Rewrite in my words"}
+                </button>
+              </div>
+            )}
             {!shown && <p className="text-center text-xs text-faint">Think of the answer, show it, then grade how well you knew it.</p>}
           </div>
           <p className={`${labelCls} mt-4 text-center normal-case tracking-normal`}>Space to flip · 1–4 to grade · Z to undo</p>
         </>
+      )}
+      {rewriting && (
+        <RewriteCard
+          card={rewriting}
+          onClose={() => setRewriting(null)}
+          onSaved={() => {
+            setRewriting(null);
+            drop();
+          }}
+        />
       )}
     </div>
   );
