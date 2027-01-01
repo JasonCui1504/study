@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { all, one } from "../../../lib/db";
+import { ACTIVE_DECK } from "../../../lib/decks";
 import { retention30, today, trends, type StudySession } from "../../../lib/queries";
 import { SECTIONS, GENERAL_COLOR } from "../../../lib/sections";
 import { addDays, hm } from "../../../lib/time";
@@ -27,7 +28,7 @@ export default async function StatsPage() {
       "SELECT local_date, COUNT(*) AS n, SUM(rating = 1) AS again FROM reviews WHERE local_date >= ? GROUP BY local_date",
       [addDays(t, -29)]
     ),
-    all<{ state: number; n: number }>("SELECT state, COUNT(*) AS n FROM cards WHERE suspended = 0 GROUP BY state"),
+    all<{ state: number; n: number }>(`SELECT state, COUNT(*) AS n FROM cards WHERE suspended = 0 AND ${ACTIVE_DECK} GROUP BY state`),
     all<StudySession>("SELECT * FROM sessions WHERE ended_at IS NOT NULL ORDER BY started_at DESC, id DESC LIMIT 40"),
     one<{ m: number; n: number }>("SELECT SUM(minutes) AS m, COUNT(*) AS n FROM sessions WHERE ended_at IS NOT NULL"),
   ]);

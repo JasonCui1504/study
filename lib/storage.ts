@@ -15,7 +15,7 @@ export const VERCEL_HOBBY = [
 // Fixed list, so table names never come from outside.
 const GROUPS = [
   { id: "images", label: "Pictures", tables: ["media"] },
-  { id: "cards", label: "Flashcards", tables: ["cards", "decks"] },
+  { id: "cards", label: "Flashcards", tables: ["cards", "decks", "uploads"] },
   { id: "reviews", label: "Review history", tables: ["reviews"] },
   { id: "practice", label: "Practice, exams and mistakes", tables: ["questions", "question_attempts", "practice_sets", "cars_passages", "exams", "aamc_materials", "mistakes"] },
   { id: "plan", label: "Schedule and study time", tables: ["tasks", "block_templates", "sessions", "checkins"] },

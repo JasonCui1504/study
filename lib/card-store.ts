@@ -22,13 +22,14 @@ export type NewCard = {
 
 /**
  * Adds notes to a deck. A note with {{c1::…}} clozes becomes one card per
- * cloze number; anything else is a front/back card. Returns the card ids.
+ * cloze number; anything else is a front/back card. `uploadId`: the file they
+ * came from. Returns the card ids.
  */
-export async function addCards(deckId: number, notes: NewCard[]): Promise<number[]> {
+export async function addCards(deckId: number, notes: NewCard[], uploadId: number | null = null): Promise<number[]> {
   if (!(await one("SELECT id FROM decks WHERE id = ?", [deckId]))) throw new HttpError(404, "Deck not found");
   const fresh = newCardValues();
-  const cols = `deck_id, kind, front, back, extra, cloze_index, topic_id, tags, ext_id, suspended, ${FSRS_FIELDS.join(", ")}`;
-  const marks = Array(10 + FSRS_FIELDS.length).fill("?").join(", ");
+  const cols = `deck_id, kind, front, back, extra, cloze_index, topic_id, tags, ext_id, upload_id, suspended, ${FSRS_FIELDS.join(", ")}`;
+  const marks = Array(11 + FSRS_FIELDS.length).fill("?").join(", ");
   const stmts = [];
   for (const n of notes) {
     const front = n.front.trim();
@@ -41,7 +42,7 @@ export async function addCards(deckId: number, notes: NewCard[]): Promise<number
       const fsrs = n.schedule?.[idx] ?? fresh;
       stmts.push({
         sql: `INSERT INTO cards (${cols}) VALUES (${marks}) RETURNING id`,
-        args: [deckId, kind, front, (n.back ?? "").trim(), (n.extra ?? "").trim(), idx, topicId, tags, n.ext_id ?? null, n.suspended?.includes(idx) ? 1 : 0, ...fsrs],
+        args: [deckId, kind, front, (n.back ?? "").trim(), (n.extra ?? "").trim(), idx, topicId, tags, n.ext_id ?? null, uploadId, n.suspended?.includes(idx) ? 1 : 0, ...fsrs],
       });
     }
   }

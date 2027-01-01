@@ -9,6 +9,7 @@ export const BACKUP_TABLES = [
   "settings",
   "tasks",
   "block_templates",
+  "uploads",
   "decks",
   "cards",
   "reviews",

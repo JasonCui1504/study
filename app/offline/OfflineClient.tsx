@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { downloadDeck, OFFLINE_EVENT, offlineDecks, offlineSupported, overview, pendingCount, removeDeck, SignedOut, syncOffline, type OfflineDeck, type ServerDeck } from "../../lib/offline";
+import { downloadDeck, matchSuspended, OFFLINE_EVENT, offlineDecks, offlineSupported, overview, pendingCount, removeDeck, SignedOut, syncOffline, type OfflineDeck, type ServerDeck } from "../../lib/offline";
 import { btnCls, errMsg, ghostCls, labelCls, panelCls, quietBtnCls } from "../ui";
 import OfflineReview from "./OfflineReview";
 
@@ -32,7 +32,9 @@ export default function OfflineClient() {
   const connect = useCallback(async (force = false) => {
     try {
       await syncOffline(force);
-      setServer((await overview()).decks);
+      const { decks } = await overview();
+      setServer(decks);
+      await matchSuspended(new Map(decks.map((d) => [d.id, !!d.suspended])));
       setOnline(true);
       setSignedOut(false);
     } catch (err) {
@@ -130,7 +132,7 @@ export default function OfflineClient() {
       <section className="space-y-2">
         <div className="flex items-center justify-between">
           <h2 className={labelCls}>On this device</h2>
-          {(mine?.length ?? 0) > 1 && (
+          {(mine?.filter((d) => !d.suspended).length ?? 0) > 1 && (
             <button onClick={() => setStudy({ deck: "", name: "All downloaded decks" })} className={btnCls}>
               Study all
             </button>
@@ -150,9 +152,13 @@ export default function OfflineClient() {
               <button onClick={() => act(d.id, "Removing…", () => removeDeck(d.id))} disabled={!!busy} className={quietBtnCls} aria-label={`Remove ${d.name} from this device`}>
                 {busy?.id === d.id ? busy.text : "Remove"}
               </button>
-              <button onClick={() => setStudy({ deck: String(d.id), name: d.name })} className={btnCls} aria-label={`Study ${d.name}`}>
-                Study
-              </button>
+              {d.suspended ? (
+                <span className="px-3 text-sm text-faint">Suspended</span>
+              ) : (
+                <button onClick={() => setStudy({ deck: String(d.id), name: d.name })} className={btnCls} aria-label={`Study ${d.name}`}>
+                  Study
+                </button>
+              )}
             </li>
           ))}
         </ul>
@@ -172,7 +178,7 @@ export default function OfflineClient() {
               <li key={d.id} className="flex items-center gap-3 px-4 py-2.5">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-prose [overflow-wrap:anywhere]">{d.name}</p>
-                  <p className="text-xs text-faint">{d.total.toLocaleString()} cards</p>
+                  <p className="text-xs text-faint">{d.total.toLocaleString()} cards{!!d.suspended && " · suspended"}</p>
                 </div>
                 <button onClick={() => download(d)} disabled={!!busy} className={`${quietBtnCls} shrink-0`} aria-label={`Download ${d.name}`}>
                   {busy?.id === d.id ? busy.text : "↓ Download"}

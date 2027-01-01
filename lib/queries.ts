@@ -1,3 +1,4 @@
+import { ACTIVE_DECK } from "./decks";
 import { all, getDb, one } from "./db";
 import { buildPlan, isStudy, NON_STUDY_SQL } from "./planner";
 import { computeWeakness, loadWeaknessData } from "./weakness";
@@ -194,8 +195,8 @@ export async function cardCounts(settings: Settings, deckId?: number) {
   const t = today(settings);
   const deck = deckId ? " AND deck_id = ?" : "";
   const args = deckId ? [deckId] : [];
-  const due = await one<{ n: number }>(`SELECT COUNT(*) AS n FROM cards WHERE suspended = 0 AND state != 0 AND due <= ?${deck}`, [now, ...args]);
-  const fresh = await one<{ n: number }>(`SELECT COUNT(*) AS n FROM cards WHERE suspended = 0 AND state = 0${deck}`, args);
+  const due = await one<{ n: number }>(`SELECT COUNT(*) AS n FROM cards WHERE suspended = 0 AND ${ACTIVE_DECK} AND state != 0 AND due <= ?${deck}`, [now, ...args]);
+  const fresh = await one<{ n: number }>(`SELECT COUNT(*) AS n FROM cards WHERE suspended = 0 AND ${ACTIVE_DECK} AND state = 0${deck}`, args);
   const introduced = await one<{ n: number }>("SELECT COUNT(*) AS n FROM reviews WHERE prev_state = 0 AND local_date = ?", [t]);
   const reviewed = await one<{ n: number }>("SELECT COUNT(*) AS n FROM reviews WHERE local_date = ?", [t]);
   const newLeft = Math.max(0, settings.new_per_day - Number(introduced?.n ?? 0));

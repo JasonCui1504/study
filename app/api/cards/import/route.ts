@@ -1,5 +1,6 @@
 import { addCards, type NewCard } from "../../../../lib/card-store";
 import { fromHtml } from "../../../../lib/anki-html";
+import { uploadNamed } from "../../../../lib/decks";
 import { parseDelimited } from "../../../../lib/delimited";
 import { bad, body, id, route, str } from "../../../../lib/route";
 
@@ -32,6 +33,6 @@ export const POST = route(async (request) => {
     extra: "",
     topic_id: str(b.topic_id) || null,
   }));
-  const ids = await addCards(deckId, notes);
+  const ids = await addCards(deckId, notes, str(b.file) ? await uploadNamed(str(b.file).slice(0, 200)) : null);
   return { imported: notes.filter((n) => n.front).length, cards: ids.length };
 });

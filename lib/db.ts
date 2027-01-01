@@ -64,6 +64,12 @@ const SCHEMA = [
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
   // Every grade given; prev holds the card's state before it, for undo.
+  // Files cards were imported from, by name (cards.upload_id).
+  `CREATE TABLE IF NOT EXISTS uploads (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`,
   // Pages of a backup being restored, until they're swapped in (app/api/restore).
   `CREATE TABLE IF NOT EXISTS restore_pages (
     tbl TEXT NOT NULL,
@@ -297,6 +303,11 @@ const MIGRATIONS = [
   "ALTER TABLE decks ADD COLUMN own INTEGER NOT NULL DEFAULT 0",
   "UPDATE decks SET own = 1 WHERE own = 0 AND name = 'Mistakes'",
   "CREATE INDEX IF NOT EXISTS reviews_card ON reviews (card_id)",
+  // A suspended deck isn't studied; its cards keep their own state. topic_id: a content category, "mixed", or "" to work it out (lib/deck-topic.ts).
+  "ALTER TABLE decks ADD COLUMN suspended INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE decks ADD COLUMN topic_id TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE cards ADD COLUMN upload_id INTEGER",
+  "CREATE INDEX IF NOT EXISTS cards_upload ON cards (upload_id)",
   // Reviews made offline: an id from the device, so syncing twice counts once.
   "ALTER TABLE reviews ADD COLUMN client_id TEXT",
   "CREATE UNIQUE INDEX IF NOT EXISTS reviews_client ON reviews (client_id)",

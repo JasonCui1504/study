@@ -5,15 +5,28 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import type { CardRow } from "../../../../lib/cards";
 import { plain } from "../../../../lib/markup";
-import { topic } from "../../../../lib/outline";
-import { sectionColor } from "../../../../lib/sections";
+import type { Source } from "../../../../lib/decks";
+import { MIXED } from "../../../../lib/deck-topic";
+import { setDecksSuspended } from "../../../../lib/offline";
+import { OUTLINE, topic } from "../../../../lib/outline";
+import { sectionColor, SECTIONS } from "../../../../lib/sections";
 import CardEditor, { emptyDraft, type CardDraft } from "../../../components/CardEditor";
 import DownloadDeck from "../../../components/DownloadDeck";
 import AnkiImport from "../../../components/AnkiImport";
 import SectionSelect from "../../../components/SectionSelect";
+import DeckSources from "./DeckSources";
 import { api, btnCls, errMsg, ghostCls, inputCls, labelCls, panelCls, quietBtnCls } from "../../../ui";
 
-type Deck = { id: number; name: string; section: string; description: string };
+type Deck = { id: number; name: string; section: string; description: string; topic_id: string; suspended: number };
+export type DeckCard = CardRow & { upload_id: number | null; ext_id: string | null };
+const CARD_SORTS: { id: string; label: string; by: (a: DeckCard, b: DeckCard) => number }[] = [
+  { id: "new", label: "Newest first", by: (a, b) => b.id - a.id },
+  { id: "old", label: "Oldest first", by: (a, b) => a.id - b.id },
+  // Cards with no topic go last.
+  { id: "topic", label: "Topic", by: (a, b) => (a.topic_id || "~").localeCompare(b.topic_id || "~", undefined, { numeric: true }) || a.id - b.id },
+  { id: "due", label: "Due soonest", by: (a, b) => Number(a.state === 0) - Number(b.state === 0) || a.due.localeCompare(b.due) },
+  { id: "missed", label: "Most missed", by: (a, b) => b.lapses - a.lapses || b.difficulty - a.difficulty },
+];
 const FILTERS = ["all", "due", "new", "flagged", "suspended"] as const;
 
 function status(c: CardRow, now: string): string {
@@ -24,7 +37,12 @@ function status(c: CardRow, now: string): string {
   return days < 1 ? "due today" : `in ${days}d`;
 }
 
-export default function DeckClient({ deck, cards, decks, now }: { deck: Deck; cards: CardRow[]; decks: { id: number; name: string }[]; now: string }) {
+export default function DeckClient({ deck, cards, decks, sources, now }: { deck: Deck; cards: DeckCard[]; decks: { id: number; name: string }[]; sources: Source[]; now: string }) {
+  const router = useRouter();
+  const [sort, setSort] = useState("new");
+  const [upload, setUpload] = useState("");
+  const [error, setError] = useState("");
+  const files = sources.filter((s) => s.upload_id);
   const [tab, setTab] = useState<"cards" | "add" | "import">(cards.length ? "cards" : "add");
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
   const [search, setSearch] = useState("");
@@ -33,14 +51,16 @@ export default function DeckClient({ deck, cards, decks, now }: { deck: Deck; ca
 
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const by = CARD_SORTS.find((s) => s.id === sort)!.by;
     return cards.filter((c) => {
+      if (upload && String(c.upload_id ?? "none") !== upload) return false;
       if (filter === "due" && !(c.state !== 0 && !c.suspended && c.due <= now)) return false;
       if (filter === "new" && !(c.state === 0 && !c.suspended)) return false;
       if (filter === "flagged" && !c.flagged) return false;
       if (filter === "suspended" && !c.suspended) return false;
       return !q || `${c.front} ${c.back} ${c.tags} ${c.extra}`.toLowerCase().includes(q);
-    });
-  }, [cards, filter, search, now]);
+    }).sort(by);
+  }, [cards, filter, search, sort, upload, now]);
 
   return (
     <div className="space-y-5">
@@ -57,9 +77,26 @@ export default function DeckClient({ deck, cards, decks, now }: { deck: Deck; ca
             <button onClick={() => setEditDeck(true)} className={ghostCls}>
               edit
             </button>
-            <Link href={`/review?deck=${deck.id}`} className={`${btnCls} ml-auto`}>
-              Study this deck
-            </Link>
+            {!!deck.suspended && <span className="rounded bg-[#d95926]/15 px-1.5 py-0.5 text-[11px] text-[#e7a46b]">Suspended</span>}
+            {!deck.suspended && (
+              <Link href={`/review?deck=${deck.id}`} className={`${btnCls} ml-auto`}>
+                Study this deck
+              </Link>
+            )}
+            <button
+              onClick={async () => {
+                setError("");
+                try {
+                  await setDecksSuspended([deck.id], !deck.suspended);
+                  router.refresh();
+                } catch (err) {
+                  setError(errMsg(err));
+                }
+              }}
+              className={deck.suspended ? `${btnCls} ml-auto` : quietBtnCls}
+            >
+              {deck.suspended ? "Resume deck" : "Suspend"}
+            </button>
             <Link href={`/review?deck=${deck.id}&mode=cram`} className={quietBtnCls}>
               Cram
             </Link>
@@ -67,6 +104,9 @@ export default function DeckClient({ deck, cards, decks, now }: { deck: Deck; ca
           </div>
         )}
         {!editDeck && deck.description && <p className="mt-1 text-sm text-faint">{deck.description}</p>}
+        {!editDeck && <DeckSources deckId={deck.id} sources={sources} />}
+        {!!deck.suspended && <p className="mt-2 text-sm text-faint">This deck is paused: its cards don&apos;t come up in Review or count as due, and keep their progress. You can still cram it.</p>}
+        {error && <p className="mt-2 text-sm text-red-400">{error}</p>}
       </div>
 
       <div className="flex gap-1 border-b border-line">
@@ -98,6 +138,24 @@ export default function DeckClient({ deck, cards, decks, now }: { deck: Deck; ca
                 </button>
               ))}
             </div>
+            <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort cards" className={`${inputCls} text-xs`}>
+              {CARD_SORTS.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+            {files.length > 0 && sources.length > 1 && (
+              <select value={upload} onChange={(e) => setUpload(e.target.value)} aria-label="Uploaded file" className={`${inputCls} max-w-48 text-xs`}>
+                <option value="">All files</option>
+                {files.map((s) => (
+                  <option key={s.upload_id} value={String(s.upload_id)}>
+                    {s.label}
+                  </option>
+                ))}
+                {files.length < sources.length && <option value="none">Not from a named file</option>}
+              </select>
+            )}
             <span className="ml-auto text-xs text-faint">{shown.length} shown</span>
           </div>
           <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
@@ -141,6 +199,7 @@ function DeckForm({ deck, onDone }: { deck: Deck; onDone: () => void }) {
   const [name, setName] = useState(deck.name);
   const [section, setSection] = useState(deck.section);
   const [description, setDescription] = useState(deck.description);
+  const [topicId, setTopicId] = useState(deck.topic_id);
   const [error, setError] = useState("");
   return (
     <form
@@ -148,7 +207,7 @@ function DeckForm({ deck, onDone }: { deck: Deck; onDone: () => void }) {
       onSubmit={async (e) => {
         e.preventDefault();
         try {
-          await api(`decks/${deck.id}`, "PATCH", { name, section, description });
+          await api(`decks/${deck.id}`, "PATCH", { name, section, description, topic_id: topicId });
           onDone();
           router.refresh();
         } catch (err) {
@@ -158,6 +217,19 @@ function DeckForm({ deck, onDone }: { deck: Deck; onDone: () => void }) {
     >
       <input value={name} onChange={(e) => setName(e.target.value)} className={`${inputCls} w-full`} />
       <SectionSelect value={section} onChange={setSection} emptyLabel="Mixed sections" className="w-full" />
+      <select value={topicId} onChange={(e) => setTopicId(e.target.value)} aria-label="Topic" className={`${inputCls} w-full`}>
+        <option value="">Topic: work it out from the name and cards</option>
+        <option value={MIXED}>Several topics</option>
+        {SECTIONS.map((s) => (
+          <optgroup key={s.id} label={s.short}>
+            {OUTLINE.filter((c) => c.section === s.id).map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.id} · {c.name}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
       <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Description" className={`${inputCls} w-full`} />
       {error && <p className="text-sm text-red-400">{error}</p>}
       <div className="flex gap-2">
@@ -279,6 +351,7 @@ function EditCard({ card, decks, section, onDone }: { card: CardRow; decks: { id
 function Import({ deck, onDone }: { deck: Deck; onDone: () => void }) {
   const router = useRouter();
   const [text, setText] = useState("");
+  const [file, setFile] = useState("");
   const [skipHeader, setSkipHeader] = useState(false);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -298,11 +371,16 @@ function Import({ deck, onDone }: { deck: Deck; onDone: () => void }) {
         accept=".txt,.csv,.tsv,text/plain,text/csv"
         onChange={async (e) => {
           const f = e.target.files?.[0];
-          if (f) setText(await f.text());
+          if (!f) return;
+          setText(await f.text());
+          setFile(f.name);
         }}
         className="block text-sm text-faint file:mr-3 file:rounded file:border file:border-line file:bg-lift file:px-3 file:py-1.5 file:text-sm file:text-prose"
       />
-      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={8} className={`${inputCls} w-full font-mono text-xs`} placeholder={"What is the pKa of histidine's side chain?\t~6\nKm is…\tthe [S] at ½Vmax"} />
+      <textarea value={text} onChange={(e) => {
+          setText(e.target.value);
+          if (!e.target.value) setFile("");
+        }} rows={8} className={`${inputCls} w-full font-mono text-xs`} placeholder={"What is the pKa of histidine's side chain?\t~6\nKm is…\tthe [S] at ½Vmax"} />
       <label className="flex items-center gap-2 text-sm text-subtle">
         <input type="checkbox" checked={skipHeader} onChange={(e) => setSkipHeader(e.target.checked)} className="accent-[#4a7c59]" />
         First row is a header
@@ -314,9 +392,10 @@ function Import({ deck, onDone }: { deck: Deck; onDone: () => void }) {
             setBusy(true);
             setMsg("");
             try {
-              const r = await api<{ imported: number; cards: number }>("cards/import", "POST", { deck_id: deck.id, text, skip_header: skipHeader });
+              const r = await api<{ imported: number; cards: number }>("cards/import", "POST", { deck_id: deck.id, text, file, skip_header: skipHeader });
               setMsg(`Imported ${r.imported} notes as ${r.cards} cards.`);
               setText("");
+              setFile("");
               router.refresh();
               setTimeout(onDone, 900);
             } catch (err) {

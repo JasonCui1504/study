@@ -1,4 +1,5 @@
 import type { Grade } from "ts-fsrs";
+import { api } from "../app/ui";
 import { FSRS_FIELDS, fsrsValues, intervalMix, previews, scheduler, toFsrs, type CardRow } from "./cards";
 import { mediaHashes } from "./media";
 import { localDate } from "./time";
@@ -9,13 +10,13 @@ import { localDate } from "./time";
 //   Cache "study-media": the cards' images. Cache "study-shell": the /offline
 //     page itself. public/sw.js serves both when there's no connection.
 
-export type OfflineDeck = { id: number; name: string; section: string; own: number; cards: number; images: number; missing: number; at: number };
+export type OfflineDeck = { id: number; name: string; section: string; own: number; suspended?: number; cards: number; images: number; missing: number; at: number };
 type Limits = { new_per_day: number; max_reviews: number; retention: number };
 /** Cards introduced and reviewed today, so the daily limits hold offline too. */
 type Day = { date: string; fresh: number; old: number };
 type Fsrs = Pick<CardRow, (typeof FSRS_FIELDS)[number]>;
 type Pending = { uid: string; card_id: number; rating: Grade; at: string; duration_ms: number; prev: Fsrs };
-export type ServerDeck = { id: number; name: string; section: string; total: number };
+export type ServerDeck = { id: number; name: string; section: string; suspended: number; total: number };
 type DeckInfo = Omit<ServerDeck, "total"> & { own: number };
 type Overview = { decks: ServerDeck[]; limits: Limits; day: Day };
 
@@ -195,7 +196,7 @@ async function fetchDeck(deckId: number, onProgress?: (done: number, total: numb
       const mine = keep.get(c.id);
       s("cards").put(mine ? { ...c, ...fields(mine) } : c);
     }
-    s("decks").put({ id: deck.id, name: deck.name, section: deck.section, own: deck.own, cards: cards.length, images: images.length, missing, at: Date.now() } satisfies OfflineDeck);
+    s("decks").put({ id: deck.id, name: deck.name, section: deck.section, own: deck.own, suspended: deck.suspended, cards: cards.length, images: images.length, missing, at: Date.now() } satisfies OfflineDeck);
   });
 }
 
@@ -324,7 +325,7 @@ const toQueue = (c: CardRow, names: Map<number, string>, retention: number) => (
 
 /** The cards to study from this device, picked the way /api/review picks them. */
 export async function offlineQueue(mode: string, deck: string) {
-  const { decks, cards, limits, day } = await tx(["decks", "cards", "meta"], "readonly", async (s) => {
+  const { decks, cards: saved, limits, day } = await tx(["decks", "cards", "meta"], "readonly", async (s) => {
     const [d, c, l, t] = await Promise.all([
       ask<OfflineDeck[]>(s("decks").getAll()),
       ask<CardRow[]>(deck ? s("cards").index("deck").getAll(Number(deck)) : s("cards").getAll()),
@@ -333,6 +334,8 @@ export async function offlineQueue(mode: string, deck: string) {
     ]);
     return { decks: d, cards: c, limits: l ?? DEFAULT_LIMITS, day: t };
   });
+  const paused = new Set(decks.filter((d) => d.suspended).map((d) => d.id));
+  const cards = deck && mode === "cram" ? saved : saved.filter((c) => !paused.has(c.deck_id));
   const names = new Map(decks.map((d) => [d.id, d.name]));
   const own = new Set(decks.filter((d) => d.own).map((d) => d.id));
   let rows: CardRow[];
@@ -413,4 +416,29 @@ export async function updateCopy(cardId: number, patch: Partial<CardRow>, review
     if (patch.suspended) s("cards").delete(cardId);
     else s("cards").put({ ...card, ...patch });
   }).catch(() => {});
+}
+
+/** Brings which of this device's decks are suspended in line with `want` (deck id → suspended). */
+export async function matchSuspended(want: Map<number, boolean>) {
+  const differs = await tx(["decks"], "readwrite", async (s) => {
+    let n = 0;
+    for (const [id, suspended] of want) {
+      const d = await ask<OfflineDeck | undefined>(s("decks").get(id));
+      if (!d || !!d.suspended === suspended) continue;
+      s("decks").put({ ...d, suspended: suspended ? 1 : 0 });
+      n++;
+    }
+    return n;
+  });
+  if (differs) changed();
+}
+
+/** Suspends or resumes decks on the site, and in this device's copies straight away. */
+export async function setDecksSuspended(ids: number[], suspended: boolean) {
+  await api("decks/suspend", "POST", { ids, suspended });
+  if (!offlineSupported()) return;
+  const want = new Map(ids.map((id) => [id, suspended]));
+  await matchSuspended(want).catch(() => {});
+  // A refresh already under way may have read the old state and be about to save it, so check again after it.
+  void locked(async () => matchSuspended(new Map((await overview()).decks.filter((d) => want.has(d.id)).map((d) => [d.id, !!d.suspended])))).catch(() => {});
 }

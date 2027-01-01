@@ -5,7 +5,7 @@
 export const RESET_PARTS = [
   { id: "plan", label: "Schedule", desc: "Every block on the calendar, including WORK blocks", sql: ["DELETE FROM tasks"] },
   { id: "blocks", label: "Custom schedule blocks", desc: "Blocks you created, and your edits to the built-in ones", sql: ["DELETE FROM block_templates"] },
-  { id: "cards", label: "Flashcards", desc: "All decks, cards and review history, including the starter decks", sql: ["DELETE FROM reviews", "DELETE FROM cards", "DELETE FROM decks"] },
+  { id: "cards", label: "Flashcards", desc: "All decks, cards and review history, including the starter decks", sql: ["DELETE FROM reviews", "DELETE FROM cards", "DELETE FROM decks", "DELETE FROM uploads"] },
   { id: "sessions", label: "Study time", desc: "The timer's session log (heatmap, hours, streak)", sql: ["DELETE FROM sessions"] },
   { id: "practice", label: "Practice", desc: "Question log, question bank and CARS log", sql: ["DELETE FROM question_attempts", "DELETE FROM questions", "DELETE FROM practice_sets", "DELETE FROM cars_passages"] },
   { id: "exams", label: "Exams & AAMC checklist", desc: "Logged scores and the AAMC materials list", sql: ["DELETE FROM exams", "DELETE FROM aamc_materials"] },
