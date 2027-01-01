@@ -12,6 +12,7 @@ import { api, btnCls, errMsg, ghostCls, inputCls, quietBtnCls } from "../../ui";
 import TaskForm from "./TaskForm";
 import { itemCounts } from "../../../lib/checklist";
 import BalancePanel from "./BalancePanel";
+import ClearSchedule from "./ClearSchedule";
 import BlockPalette, { paletteDrag } from "./BlockPalette";
 import { analyzeWeek } from "../../../lib/balance";
 import { blockBackground, blockColor, type BlockTemplate } from "../../../lib/blocks";
@@ -127,6 +128,18 @@ export default function ScheduleClient({
     }
   }
 
+  async function undoClear() {
+    if (!cleared) return;
+    setError("");
+    try {
+      await api("tasks/clear", "PUT", { tasks: cleared });
+      setCleared(null);
+      router.refresh();
+    } catch (err) {
+      setError(errMsg(err));
+    }
+  }
+
   async function undoDelete() {
     const t = deleted;
     if (!t) return;
@@ -172,6 +185,10 @@ export default function ScheduleClient({
       setTasks((ts) => ts.filter((t) => t.id !== temp.id));
     }
   }
+
+  const [clearing, setClearing] = useState(false);
+  /** What "Clear all" just removed, for Undo. */
+  const [cleared, setCleared] = useState<Task[] | null>(null);
 
   async function weekAction(action: "repeat" | "clear") {
     const start = weekStart(cursor);
@@ -269,6 +286,11 @@ export default function ScheduleClient({
               </button>
             </>
           )}
+          {tasks.length > 0 && (
+            <button onClick={() => setClearing(true)} className="text-xs text-faint hover:text-red-400" title="Empty the whole schedule">
+              Clear all
+            </button>
+          )}
           <button onClick={() => setEditing({ date: selected ?? today, start_min: dayStart, duration_min: 60 })} className={btnCls}>
             + Add block
           </button>
@@ -313,6 +335,29 @@ export default function ScheduleClient({
       )}
 
       {error && <p className="text-sm text-red-400">{error}</p>}
+      {clearing && (
+        <ClearSchedule
+          tasks={tasks}
+          today={today}
+          onClose={() => setClearing(false)}
+          onCleared={(removed) => {
+            setClearing(false);
+            setCleared(removed);
+            router.refresh();
+          }}
+        />
+      )}
+      {cleared && (
+        <p role="status" className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface px-4 py-2.5 text-sm text-subtle">
+          Cleared {cleared.length.toLocaleString()} {cleared.length === 1 ? "block" : "blocks"}.
+          <button onClick={undoClear} className={quietBtnCls}>
+            Undo
+          </button>
+          <button onClick={() => setCleared(null)} className={`${ghostCls} ml-auto`}>
+            Dismiss
+          </button>
+        </p>
+      )}
       {!tasks.length && (
         <p className="rounded-lg border border-line bg-surface p-4 text-sm text-faint">
           {examDate ? "No plan yet. Build one, or add tasks by hand." : "Set your exam date and weekly hours in Settings, then build your plan."}
