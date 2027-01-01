@@ -85,7 +85,7 @@ export type Trends = {
   streak: number;
   weeks: { start: string; bySection: Record<string, number>; total: number }[];
   heatmap: { date: string; minutes: number }[];
-  /** Planned minutes per week (Monday date) over the same 12 weeks. */
+  /** Planned minutes per week (Sunday date) over the same 12 weeks. */
   plannedWeeks: Record<string, number>;
 };
 
@@ -120,7 +120,7 @@ export async function trends(settings: Settings, heatmapWeeks = 26): Promise<Tre
     weeks.push({ start: ws, bySection, total: total(bySection) });
   }
 
-  // Trend over the last 6 weeks; the current week is projected to a full week so a Monday doesn't read as a collapse.
+  // Trend over the last 6 weeks; the current week is projected to a full week so a Sunday doesn't read as a collapse.
   const recent = weeks.slice(-6).map((w, i, arr) => {
     if (i < arr.length - 1) return w.total / 60;
     const elapsed = Math.min(7, Math.round((Date.parse(t) - Date.parse(w.start)) / 86_400_000) + 1);

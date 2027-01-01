@@ -76,6 +76,15 @@ export default async function TodayPage() {
         </Link>
       </div>
 
+      {f.schedule && settings.schedule_zone && (
+        <p className="rounded-lg border border-[#d95926]/50 bg-[#d95926]/10 px-4 py-2.5 text-sm text-prose">
+          Your time zone changed, and your blocks still show the old one&apos;s times.{" "}
+          <Link href="/schedule" className="underline">
+            Adjust them
+          </Link>
+        </p>
+      )}
+
       <NextUp step={next} sessionOpen={!!open} planned={tasks.length > 0} />
 
       {f.timer && <StudySession open={open} />}

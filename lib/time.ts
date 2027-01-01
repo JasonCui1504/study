@@ -25,9 +25,9 @@ export function weekday(iso: string): number {
   return new Date(iso + "T00:00:00Z").getUTCDay();
 }
 
-/** The Monday on or before a date. */
+/** The Sunday on or before a date: weeks run Sunday to Saturday. */
 export function weekStart(iso: string): string {
-  return addDays(iso, -((weekday(iso) + 6) % 7));
+  return addDays(iso, -weekday(iso));
 }
 
 export function niceDate(iso: string, opts: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric" }): string {

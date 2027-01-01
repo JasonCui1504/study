@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { api } from "../ui";
 import type { Features } from "../../lib/features";
@@ -34,13 +34,23 @@ function navLinks(f: Features): NavLink[] {
 export default function Header({ open, timeZone }: { open: OpenSession | null; timeZone: string }) {
   const path = usePathname();
   const features = useFeatures();
+  const router = useRouter();
   const LINKS = navLinks(features);
 
   // "Today" follows the browser's time zone, so keep the saved one in step.
   useEffect(() => {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (tz && tz !== timeZone) api("settings", "PATCH", { time_zone: tz }).catch(() => {});
-  }, [timeZone]);
+    const check = () => {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (document.visibilityState !== "visible" || !tz || tz === timeZone) return;
+      api("settings", "PATCH", { time_zone: tz })
+        .then(() => router.refresh())
+        .catch(() => {});
+    };
+    check();
+    // Also when coming back to a tab left open while travelling.
+    document.addEventListener("visibilitychange", check);
+    return () => document.removeEventListener("visibilitychange", check);
+  }, [timeZone, router]);
 
   async function signOut() {
     await api("auth", "DELETE");
