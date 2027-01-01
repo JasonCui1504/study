@@ -13,6 +13,8 @@ export const POST = route(async (request) => {
   if (from && !DATE.test(from)) throw bad("Bad date");
   const db = await getDb();
   const rs = await db.execute({ sql: `DELETE FROM tasks WHERE date >= ?${b.keep_done ? " AND done = 0" : ""}`, args: [from] });
+  // With no blocks left there's nothing to adjust to a new time zone.
+  await db.execute("DELETE FROM settings WHERE key = 'schedule_zone' AND NOT EXISTS (SELECT 1 FROM tasks)");
   return { removed: rs.rowsAffected };
 });
 

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { hm, niceDate } from "../../lib/time";
 
-// Daily study time as a calendar heatmap: one column per week (Monday on
+// Daily study time as a calendar heatmap: one column per week (Sunday on
 // top), one-hue ramp from the surface toward bright green.
 const STEPS = [
   { min: 0, color: "#1c2820", label: "None" },
@@ -28,7 +28,7 @@ export default function Heatmap({ days }: { days: { date: string; minutes: numbe
       <div className="scrollbar-none overflow-x-auto pb-1">
         <div className="flex gap-[3px]" onMouseLeave={() => setHover(null)} role="img" aria-label={`Study heatmap: ${hm(total)} over ${active} days`}>
           <div className="mr-1 grid grid-rows-7 gap-[3px] text-[9px] leading-[12px] text-faint">
-            {["Mon", "", "Wed", "", "Fri", "", "Sun"].map((d, i) => (
+            {["Sun", "", "Tue", "", "Thu", "", "Sat"].map((d, i) => (
               <span key={i} className="h-3">
                 {d}
               </span>

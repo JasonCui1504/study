@@ -8,7 +8,7 @@ import { addDays } from "../../../../lib/time";
  *   { action: "repeat", start, weeks }  copies a week's blocks (WORK included) onto the next `weeks` weeks,
  *                                       skipping any that are already there
  *   { action: "clear", start }          removes the week's unfinished blocks
- * `start` is the Monday of the week.
+ * `start` is the Sunday that starts the week.
  */
 export const POST = route(async (request) => {
   const b = await body(request);

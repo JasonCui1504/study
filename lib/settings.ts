@@ -1,4 +1,6 @@
 import { all, run } from "./db";
+import { localDate } from "./time";
+import { sameClock } from "./zone";
 import { cleanFeatures, DEFAULT_FEATURES, type Features } from "./features";
 
 export type Settings = {
@@ -13,7 +15,10 @@ export type Settings = {
   new_per_day: number;
   max_reviews: number;
   retention: number;
+  /** Follows the browser (Header). */
   time_zone: string;
+  /** The zone upcoming blocks were made in, while that differs from time_zone and you haven't said what to do about it; else "". */
+  schedule_zone: string;
   /** Which parts of the app are switched on (lib/features.ts). */
   features: Features;
   /** Daily sprint targets (0 = no target for that one). */
@@ -62,6 +67,7 @@ export const DEFAULT_SETTINGS: Settings = {
   max_reviews: 250,
   retention: 0.9,
   time_zone: "America/New_York",
+  schedule_zone: "",
   features: DEFAULT_FEATURES,
   targets: { minutes: 360, cards: 150, questions: 60, cars: 3 },
   focus: { work: 50, rest: 10 },
@@ -106,6 +112,16 @@ export async function saveSettings(patch: Record<string, unknown>): Promise<Sett
       clean.time_zone = new Intl.DateTimeFormat("en-US", { timeZone: patch.time_zone }).resolvedOptions().timeZone;
     } catch {
       // ignore an unknown zone
+    }
+  }
+  if (clean.time_zone) {
+    const was = await getSettings();
+    if (clean.time_zone !== was.time_zone) {
+      // Blocks are clock times, so after a move the Schedule asks whether to shift them (app/api/tasks/zone).
+      const from = was.schedule_zone || was.time_zone;
+      const t = localDate(new Date(), from);
+      const upcoming = await all("SELECT 1 FROM tasks WHERE done = 0 AND start_min IS NOT NULL AND kind != 'exam' AND date >= ? LIMIT 1", [t]);
+      clean.schedule_zone = upcoming.length && !sameClock(from, clean.time_zone, t) ? from : "";
     }
   }
   if ("features" in patch) clean.features = cleanFeatures(patch.features);

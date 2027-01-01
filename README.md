@@ -129,7 +129,9 @@ dashboard and ⌘K palette and sends its pages to Settings; no data is deleted).
   onto the week or month view, or tap a block and then tap the calendar. **WORK** blocks (and any custom block you
   file under Work) are not study time: the planner schedules around them and they don't count toward hours. Make
   your own blocks with **+ New block**. "Repeat this week" copies a week forward; "Clear week" empties it, and "Clear all"
-  empties the whole schedule (or from today on), with an undo.
+  empties the whole schedule (or from today on), with an undo. Weeks run Sunday to Saturday.
+  The time zone follows the device; after a change the Schedule offers to move upcoming blocks to the new clock (all, or
+  WORK only) or keep their clock times, with an undo (`lib/zone.ts`).
   A **balance check** (`lib/balance.ts`) scores the week against the phase you're in (content / practice / final)
   and lists what's missing or over-weighted, each with a one-click fix, plus a strip of the coming weeks.
   Subscribable `.ics` feed for Google/Apple Calendar.

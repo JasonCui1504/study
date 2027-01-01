@@ -158,9 +158,9 @@ export default function StudySession({ open, compact = false }: { open: OpenSess
           title="End this study session"
         >
           <span className="live-dot h-2 w-2 rounded-full bg-[#5fb877]" />
-          <span className="font-mono tabular-nums">{elapsed(open.started_at, now)}</span>
+          <span suppressHydrationWarning className="font-mono tabular-nums">{elapsed(open.started_at, now)}</span>
           {fp && (
-            <span className={`hidden font-mono tabular-nums md:inline ${fp.phase === "rest" ? "text-[#7cc4ff]" : "text-subtle"}`}>
+            <span suppressHydrationWarning className={`hidden font-mono tabular-nums md:inline ${fp.phase === "rest" ? "text-[#7cc4ff]" : "text-subtle"}`}>
               · {fp.phase === "rest" ? "Break" : "Focus"} {mmss(fp.left)}
             </span>
           )}
@@ -178,13 +178,13 @@ export default function StudySession({ open, compact = false }: { open: OpenSess
           <span className="live-dot h-3 w-3 rounded-full bg-[#5fb877]" />
           <div>
             <p className={labelCls}>Studying now{open.section ? ` · ${sectionShort(open.section)}` : ""}</p>
-            <p className="font-mono text-3xl tabular-nums text-prose">{elapsed(open.started_at, now)}</p>
+            <p suppressHydrationWarning className="font-mono text-3xl tabular-nums text-prose">{elapsed(open.started_at, now)}</p>
             {open.task_title && <p className="text-xs text-faint">{open.task_title}</p>}
           </div>
           {fp && (
             <div className="min-w-[10rem]">
               <p className={`text-sm ${fp.phase === "rest" ? "text-[#7cc4ff]" : "text-subtle"}`}>
-                {fp.phase === "rest" ? "☕ Break" : "🎯 Focus"} · <span className="font-mono tabular-nums">{mmss(fp.left)}</span> left
+                {fp.phase === "rest" ? "☕ Break" : "🎯 Focus"} · <span suppressHydrationWarning className="font-mono tabular-nums">{mmss(fp.left)}</span> left
               </p>
               <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-lift">
                 <div className="h-full rounded-full" style={{ width: `${fp.pct}%`, background: fp.phase === "rest" ? "#7cc4ff" : "#4a7c59" }} />

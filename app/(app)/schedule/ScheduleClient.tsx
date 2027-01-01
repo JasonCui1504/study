@@ -5,11 +5,13 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { isStudy, KIND_LABELS, type TaskKind } from "../../../lib/planner";
 import type { Task } from "../../../lib/queries";
 import { sectionShort, SECTIONS, GENERAL_COLOR } from "../../../lib/sections";
-import { addDays, clock, hm, niceDate, weekStart } from "../../../lib/time";
+import { zoneName } from "../../../lib/zone";
+import { addDays, clock, hm, localDate, niceDate, weekStart } from "../../../lib/time";
 import RebuildPlan from "../../components/RebuildPlan";
 import TaskList from "../../components/TaskList";
 import { api, btnCls, errMsg, ghostCls, inputCls, quietBtnCls } from "../../ui";
 import TaskForm from "./TaskForm";
+import ZoneDialog, { type ZoneUndo } from "./ZoneDialog";
 import { itemCounts } from "../../../lib/checklist";
 import BalancePanel from "./BalancePanel";
 import ClearSchedule from "./ClearSchedule";
@@ -18,7 +20,7 @@ import { analyzeWeek } from "../../../lib/balance";
 import { blockBackground, blockColor, type BlockTemplate } from "../../../lib/blocks";
 
 type View = "month" | "week" | "agenda";
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const HOUR_PX = 44;
 const FIRST_HOUR = 5;
 const LAST_HOUR = 24;
@@ -48,6 +50,8 @@ export default function ScheduleClient({
   weeklyHours,
   daysOff,
   forTopic,
+  zone,
+  blocksZone,
 }: {
   tasks: Task[];
   today: string;
@@ -58,6 +62,9 @@ export default function ScheduleClient({
   daysOff: string[];
   /** Open a new block for this topic straight away (from "Schedule it" on Weak areas). */
   forTopic?: { id: string; section: string } | null;
+  zone: string;
+  /** Set when upcoming blocks were made in another time zone and haven't been adjusted. */
+  blocksZone: string;
 }) {
   const router = useRouter();
   const [tasks, setTasks] = useState(initial);
@@ -183,6 +190,21 @@ export default function ScheduleClient({
     } catch (err) {
       setError(errMsg(err));
       setTasks((ts) => ts.filter((t) => t.id !== temp.id));
+    }
+  }
+
+  const [zoning, setZoning] = useState(false);
+  const [zoned, setZoned] = useState<ZoneUndo | null>(null);
+
+  async function undoZone() {
+    if (!zoned) return;
+    setError("");
+    try {
+      await api("tasks/zone", "PUT", zoned);
+      setZoned(null);
+      router.refresh();
+    } catch (err) {
+      setError(errMsg(err));
     }
   }
 
@@ -321,8 +343,49 @@ export default function ScheduleClient({
           <span className="h-2 w-3 rounded-sm" style={{ background: blockBackground({ kind: "work", section: "" }) }} />
           Work (not study time)
         </span>
-        {examDate && <span className="ml-auto text-faint">Exam {niceDate(examDate)}</span>}
+        <span className="ml-auto flex flex-wrap gap-x-4 text-faint">
+          <button onClick={() => setZoning(true)} className="underline decoration-line underline-offset-2 hover:text-prose" title="Adjust blocks made in another time zone">
+            Times in <span suppressHydrationWarning>{zoneName(zone)}</span>
+          </button>
+          {examDate && <span>Exam {niceDate(examDate)}</span>}
+        </span>
       </div>
+
+      {blocksZone && (
+        <div role="status" className="flex flex-wrap items-center gap-3 rounded-lg border border-[#d95926]/50 bg-[#d95926]/10 px-4 py-2.5 text-sm text-prose">
+          <span className="min-w-0 flex-1 basis-64">
+            You&apos;re on <span suppressHydrationWarning>{zoneName(zone)}</span> now, but your blocks were made in <span suppressHydrationWarning>{zoneName(blocksZone)}</span>.
+          </span>
+          <button onClick={() => setZoning(true)} className={btnCls}>
+            Adjust times
+          </button>
+        </div>
+      )}
+      {zoning && (
+        <ZoneDialog
+          tasks={tasks}
+          today={blocksZone ? localDate(new Date(), blocksZone) : today}
+          zone={zone}
+          blocksZone={blocksZone}
+          onClose={() => setZoning(false)}
+          onDone={(undo) => {
+            setZoning(false);
+            setZoned(undo);
+            router.refresh();
+          }}
+        />
+      )}
+      {zoned && (
+        <p role="status" className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface px-4 py-2.5 text-sm text-subtle">
+          {zoned.before.length ? `Moved ${zoned.before.length.toLocaleString()} ${zoned.before.length === 1 ? "block" : "blocks"}.` : "Kept every block's time."}
+          <button onClick={undoZone} className={quietBtnCls}>
+            Undo
+          </button>
+          <button onClick={() => setZoned(null)} className={`${ghostCls} ml-auto`}>
+            Dismiss
+          </button>
+        </p>
+      )}
 
       {armedBlock && (
         <div className="sticky top-[7.5rem] z-30 flex flex-wrap items-center gap-2 rounded-lg border border-accent bg-accent-dim/90 px-3 py-2 text-sm text-prose backdrop-blur lg:top-20">
@@ -661,6 +724,8 @@ function WeekView({
   const trashRef = useRef<HTMLDivElement>(null);
   const [nowMin, setNowMin] = useState<number | null>(null);
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  // Starts at 5 AM, or earlier when a block that week does.
+  const firstHour = Math.min(FIRST_HOUR, ...days.flatMap((d) => (byDate.get(d) ?? []).map((t) => (t.start_min == null ? FIRST_HOUR : Math.floor(t.start_min / 60)))));
 
   // The grid's scrollbar narrows its columns; pad the header rows by the same
   // width so day labels stay centred over their columns.
@@ -677,8 +742,8 @@ function WeekView({
   }, []);
 
   useEffect(() => {
-    scroller.current?.scrollTo({ top: Math.max(0, (dayStart / 60 - FIRST_HOUR - 0.5) * HOUR_PX) });
-  }, [dayStart]);
+    scroller.current?.scrollTo({ top: Math.max(0, (dayStart / 60 - firstHour - 0.5) * HOUR_PX) });
+  }, [dayStart, firstHour]);
   useEffect(() => {
     const tick = () => {
       const d = new Date();
@@ -713,8 +778,8 @@ function WeekView({
     const r = e.currentTarget.getBoundingClientRect();
     const col = Math.min(6, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * 7)));
     // The block starts in the 15-minute slot under the pointer.
-    const raw = FIRST_HOUR * 60 + Math.floor((((e.clientY - r.top) / HOUR_PX) * 60) / SNAP) * SNAP;
-    const start = Math.min(LAST_HOUR * 60 - Math.min(duration, (LAST_HOUR - FIRST_HOUR) * 60), Math.max(FIRST_HOUR * 60, raw));
+    const raw = firstHour * 60 + Math.floor((((e.clientY - r.top) / HOUR_PX) * 60) / SNAP) * SNAP;
+    const start = Math.min(LAST_HOUR * 60 - Math.min(duration, (LAST_HOUR - firstHour) * 60), Math.max(firstHour * 60, raw));
     return { col, start };
   }
 
@@ -725,7 +790,7 @@ function WeekView({
     if (!drag || drag.id !== t.id || !drag.moved) return { date: t.date, start: t.start_min!, duration: t.duration_min };
     if (drag.mode === "resize") return { date: t.date, start: t.start_min!, duration: Math.max(SNAP, t.duration_min + snap(drag.dy)) };
     const dayShift = Math.round(drag.dx / drag.colW);
-    const s = Math.min(LAST_HOUR * 60 - SNAP, Math.max(FIRST_HOUR * 60, t.start_min! + snap(drag.dy)));
+    const s = Math.min(LAST_HOUR * 60 - SNAP, Math.max(firstHour * 60, t.start_min! + snap(drag.dy)));
     const idx = Math.min(6, Math.max(0, days.indexOf(t.date) + dayShift));
     return { date: days[idx], start: s, duration: t.duration_min };
   }
@@ -746,7 +811,7 @@ function WeekView({
 
   const all = days.flatMap((d) => byDate.get(d) ?? []);
   const untimed = days.map((d) => (byDate.get(d) ?? []).filter((t) => t.start_min == null));
-  const hours = Array.from({ length: LAST_HOUR - FIRST_HOUR }, (_, i) => FIRST_HOUR + i);
+  const hours = Array.from({ length: LAST_HOUR - firstHour }, (_, i) => firstHour + i);
 
   return (
     <section className="select-none overflow-hidden rounded-lg border border-line bg-surface">
@@ -834,11 +899,11 @@ function WeekView({
                 onClick={(e) => {
                   if (e.target !== e.currentTarget) return;
                   const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
-                  onNew(d, FIRST_HOUR * 60 + Math.floor(((y / HOUR_PX) * 60) / (armed ? SNAP : 30)) * (armed ? SNAP : 30));
+                  onNew(d, firstHour * 60 + Math.floor(((y / HOUR_PX) * 60) / (armed ? SNAP : 30)) * (armed ? SNAP : 30));
                 }}
               >
-                {d === today && nowMin != null && nowMin >= FIRST_HOUR * 60 && (
-                  <div className="pointer-events-none absolute inset-x-0 z-20 border-t-2 border-[#d95926]" style={{ top: ((nowMin - FIRST_HOUR * 60) / 60) * HOUR_PX }} />
+                {d === today && nowMin != null && nowMin >= firstHour * 60 && (
+                  <div className="pointer-events-none absolute inset-x-0 z-20 border-t-2 border-[#d95926]" style={{ top: ((nowMin - firstHour * 60) / 60) * HOUR_PX }} />
                 )}
               </div>
             ))}
@@ -846,7 +911,7 @@ function WeekView({
               <div
                 className="pointer-events-none absolute z-40 overflow-hidden rounded-[3px] px-1.5 py-0.5 text-[10px] leading-tight text-prose shadow-lg ring-2 ring-accent"
                 style={{
-                  top: ((ghost.start - FIRST_HOUR * 60) / 60) * HOUR_PX,
+                  top: ((ghost.start - firstHour * 60) / 60) * HOUR_PX,
                   height: Math.max(16, (ghost.block.duration_min / 60) * HOUR_PX - 2),
                   left: `calc(${(ghost.col / 7) * 100}% + 1px)`,
                   width: `calc(${100 / 7}% - 3px)`,
@@ -868,7 +933,7 @@ function WeekView({
                 const col = days.indexOf(p.date);
                 const dragging = drag?.id === t.id && drag.moved;
                 const color = blockColor(t);
-                const top = ((p.start - FIRST_HOUR * 60) / 60) * HOUR_PX;
+                const top = ((p.start - firstHour * 60) / 60) * HOUR_PX;
                 const height = Math.max(16, (p.duration / 60) * HOUR_PX - 2);
                 return (
                   <div

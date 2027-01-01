@@ -71,7 +71,7 @@ export type Report = {
   /** Days from today to the exam (null with no exam date, or once it's passed). */
   daysToExam: number | null;
   time: { minutes: number; prev: number; sessions: number; daysStudied: number; bestDay: { date: string; minutes: number } | null };
-  /** Per day, or per week (Monday date) when the range is long: minutes by section ("" = general). */
+  /** Per day, or per week (Sunday date) when the range is long: minutes by section ("" = general). */
   chart: { unit: "day" | "week"; points: { date: string; bySection: Record<string, number>; total: number }[] };
   plan: { planned: number; studiedOnPlanned: number; tasks: number; done: number } | null;
   cards: { reviews: number; prev: number; matureReviews: number; recalled: number; days: number };

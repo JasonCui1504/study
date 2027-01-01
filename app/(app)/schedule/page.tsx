@@ -40,6 +40,8 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
       examDate={settings.exam_date}
       dayStart={settings.day_start_min}
       blocks={blocks}
+      zone={settings.time_zone}
+      blocksZone={settings.schedule_zone}
       weeklyHours={settings.hours.reduce((a, h) => a + h, 0)}
       daysOff={settings.days_off}
       forTopic={forTopic ? { id: forTopic.id, section: forTopic.section } : null}

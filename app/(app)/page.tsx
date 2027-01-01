@@ -123,7 +123,7 @@ export default async function Dashboard() {
 
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
         <Tile label="Today" value={hm(tr.today)} sub={plannedToday ? `of ${hm(plannedToday)} planned` : "nothing planned"} />
-        <Tile label="This week" value={hm(tr.week)} sub={tr.weekPlanned ? `of ${hm(tr.weekPlanned)} planned` : "Mon–Sun"}>
+        <Tile label="This week" value={hm(tr.week)} sub={tr.weekPlanned ? `of ${hm(tr.weekPlanned)} planned` : "Sun–Sat"}>
           {tr.weekPlanned > 0 && (
             <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-lift">
               <div className="h-full rounded-full bg-accent" style={{ width: `${weekPct}%` }} />
