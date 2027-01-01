@@ -9,7 +9,7 @@ import QuickCard from "../../../components/QuickCard";
 import RewriteCard, { type Rewritable } from "../../../components/RewriteCard";
 import { btnCls, labelCls, panelCls, quietBtnCls } from "../../../ui";
 
-export type OwnDeck = { id: number; name: string; total: number; ready: number };
+export type OwnDeck = { id: number; name: string; suspended: number; total: number; ready: number };
 export type Uncarded = { id: number; date: string; source: string; section: string; topic_id: string | null; reason: string; question: string; takeaway: string; images: string };
 type Stubborn = Rewritable & { deck_name: string; misses: number };
 
@@ -46,12 +46,14 @@ export default function MineClient({ decks, stubborn, uncarded, mistakesOn, star
               <Link href={`/decks/${d.id}`} className="min-w-0 flex-1 hover:text-accent">
                 <p className="text-sm text-prose">{d.name}</p>
                 <p className="text-xs text-faint tabular-nums">
-                  {d.total} {d.total === 1 ? "card" : "cards"} · {d.ready} ready
+                  {d.total} {d.total === 1 ? "card" : "cards"} · {d.suspended ? "suspended" : `${d.ready} ready`}
                 </p>
               </Link>
-              <Link href={`/review?deck=${d.id}`} className={quietBtnCls}>
-                Study
-              </Link>
+              {!d.suspended && (
+                <Link href={`/review?deck=${d.id}`} className={quietBtnCls}>
+                  Study
+                </Link>
+              )}
             </div>
           ))}
         </div>

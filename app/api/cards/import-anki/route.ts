@@ -1,5 +1,5 @@
 import { addCards, type CardSchedule, type NewCard } from "../../../../lib/card-store";
-import { all, getDb } from "../../../../lib/db";
+import { all, getDb, run } from "../../../../lib/db";
 import { bad, body, id, route } from "../../../../lib/route";
 
 // One batch of notes from the Anki importer (parsed in the browser, see
@@ -51,6 +51,7 @@ function sched(v: unknown): CardSchedule {
 export const POST = route(async (request) => {
   const b = await body(request);
   const deckId = id(b.deck_id);
+  const uploadId = b.upload_id == null ? null : id(b.upload_id);
   const keep = b.keep_progress !== false;
   const raw = Array.isArray(b.notes) ? (b.notes as Record<string, unknown>[]) : [];
   if (!raw.length) throw bad("Nothing to import");
@@ -105,6 +106,13 @@ export const POST = route(async (request) => {
     });
   }
   if (updates.length) await (await getDb()).batch(updates, "write");
-  const cards = notes.length ? await addCards(deckId, notes) : [];
-  return { imported: notes.filter((n) => n.front.trim()).length, cards: cards.length, duplicates, updated };
+  // Cards imported before file names were kept get theirs when the file is imported again.
+  let named = 0;
+  const old = uploadId ? [...existing.keys()] : [];
+  for (let i = 0; i < old.length; i += 500) {
+    const chunk = old.slice(i, i + 500);
+    named += (await run(`UPDATE cards SET upload_id = ? WHERE upload_id IS NULL AND ext_id IN (${chunk.map(() => "?").join(", ")})`, [uploadId, ...chunk])).rowsAffected;
+  }
+  const cards = notes.length ? await addCards(deckId, notes, uploadId) : [];
+  return { imported: notes.filter((n) => n.front.trim()).length, cards: cards.length, duplicates, updated, named };
 });

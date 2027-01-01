@@ -80,6 +80,11 @@ dashboard and ⌘K palette and sends its pages to Settings; no data is deleted).
   in the database (`media` table, served from `/api/media/<hash>`, `lib/anki-media.ts`); audio isn't imported.
   Re-importing skips notes already here (`cards.ext_id`), but adds images to ones that lack them. Four starter decks
   (amino acids, physics/gen-chem equations, biochem, psych/soc) are seeded on first run.
+- **Organising decks (`/decks`).** Sort by name, topic, uploaded file, most due, hardest and more; search and section
+  filters. **Suspend** pauses a deck, or a whole topic or file at once (`decks.suspended`): its cards leave Review, the
+  due counts and offline study, and keep their progress. Each deck shows the file its cards came from (`uploads`,
+  `cards.upload_id`); importing an old file again fills in its name. A deck's topic is the one you pick, or worked out
+  from its name or cards (`lib/deck-topic.ts`).
 - **My cards (`/decks/mine`).** Your own cards on top of pre-made decks. **Missed question**: paste, drop or photograph a
   screenshot (or paste the text), write one fact and tap the words to hide; it lands in the mistake log and the
   "Mistakes" deck, with the screenshot under the answer. **Weak spot**: just the fact, into "Weak spots". Cards missed

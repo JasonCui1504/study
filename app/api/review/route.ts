@@ -24,6 +24,8 @@ export const GET = route(async (request) => {
   const where = ["c.suspended = 0"];
   const args: (string | number)[] = [];
   const deck = q.get("deck");
+  // Suspended decks wait, unless you cram one on purpose (that changes no schedule).
+  if (!deck || mode !== "cram") where.push("d.suspended = 0");
   if (deck) {
     where.push("c.deck_id = ?");
     args.push(id(deck));

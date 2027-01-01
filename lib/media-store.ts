@@ -46,6 +46,7 @@ export async function deleteDeck(deckId: number) {
       { sql: "UPDATE mistakes SET card_id = NULL WHERE card_id IN (SELECT id FROM cards WHERE deck_id = ?)", args: [deckId] },
       { sql: "DELETE FROM cards WHERE deck_id = ?", args: [deckId] },
       { sql: "DELETE FROM decks WHERE id = ?", args: [deckId] },
+      { sql: "DELETE FROM uploads WHERE NOT EXISTS (SELECT 1 FROM cards WHERE upload_id = uploads.id)", args: [] },
     ],
     "write"
   );

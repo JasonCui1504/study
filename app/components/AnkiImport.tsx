@@ -60,7 +60,7 @@ export default function AnkiImport({ deck, decks = [] }: { deck?: Deck; decks?: 
   const [keepImages, setKeepImages] = useState(true);
   const bytes = useRef<Uint8Array | null>(null);
   const [progress, setProgress] = useState<{ what: "images" | "cards"; done: number; total: number } | null>(null);
-  const [result, setResult] = useState<{ cards: number; duplicates: number; updated: number; lostImages: number; decks: Deck[] } | null>(null);
+  const [result, setResult] = useState<{ cards: number; duplicates: number; updated: number; named: number; lostImages: number; decks: Deck[] } | null>(null);
 
   const maxDepth = useMemo(() => Math.max(1, ...(pkg?.notes.map((n) => n.deck.length) ?? [1])), [pkg]);
   const groups = useMemo(() => {
@@ -105,11 +105,13 @@ export default function AnkiImport({ deck, decks = [] }: { deck?: Deck; decks?: 
     let cards = 0;
     let updated = 0;
     let duplicates = 0;
+    let named = 0;
     const touched: Deck[] = [];
     try {
       // Images first, so no card ever points at one that isn't there yet.
       const images = used.length ? await uploadImages(bytes.current!, pkg.images, used, (done) => setProgress({ what: "images", done, total: used.length })) : new Map<number, string>();
       setProgress({ what: "cards", done: 0, total: totalCards });
+      const upload = await api<{ id: number }>("uploads", "POST", { name: file });
       for (const g of groups) {
         let deckId: number;
         let name: string;
@@ -132,14 +134,15 @@ export default function AnkiImport({ deck, decks = [] }: { deck?: Deck; decks?: 
             schedule: keepProgress ? n.schedule : {},
             suspended: keepSuspended ? n.suspended : [],
           }));
-          const r = await api<{ cards: number; duplicates: number; updated: number }>("cards/import-anki", "POST", { deck_id: deckId, keep_progress: keepProgress, notes: batch });
+          const r = await api<{ cards: number; duplicates: number; updated: number; named: number }>("cards/import-anki", "POST", { deck_id: deckId, upload_id: upload.id, keep_progress: keepProgress, notes: batch });
           cards += r.cards;
           duplicates += r.duplicates;
           updated += r.updated;
+          named += r.named;
           setProgress((p) => p && { ...p, done: Math.min(p.total, p.done + g.notes.slice(i, i + BATCH).reduce((a, n) => a + cardCount(n), 0)) });
         }
       }
-      setResult({ cards, duplicates, updated, lostImages: used.length - images.size, decks: touched });
+      setResult({ cards, duplicates, updated, named, lostImages: used.length - images.size, decks: touched });
       setPkg(null);
       bytes.current = null;
       router.refresh();
@@ -308,6 +311,7 @@ export default function AnkiImport({ deck, decks = [] }: { deck?: Deck; decks?: 
           Imported {result.cards.toLocaleString()} cards
           {result.duplicates > 0 && <span className="text-faint"> ({result.duplicates.toLocaleString()} notes were already here and were skipped)</span>}.{" "}
           {result.updated > 0 && <>Added images to {result.updated.toLocaleString()} {result.updated === 1 ? "note" : "notes"} already here. </>}
+          {result.named > 0 && <>Saved this file&apos;s name on {result.named.toLocaleString()} {result.named === 1 ? "card" : "cards"} already here. </>}
           {result.lostImages > 0 && <>{result.lostImages.toLocaleString()} {result.lostImages === 1 ? "image" : "images"} couldn&apos;t be read and {result.lostImages === 1 ? "was" : "were"} left out. </>}
           {[...new Map(result.decks.map((d) => [d.id, d])).values()].slice(0, 8).map((d, i) => (
             <span key={d.id}>
